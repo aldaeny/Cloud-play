@@ -798,6 +798,148 @@ model ExternalGeoNonce {
   @@index([expiresAt])
 }
 
+/// Unified operator-curated category across live/movie/series source kinds.
+/// Not a duplicate of ProviderGroup (failover grouping) or Title.genres (tags):
+/// it is the consumer-facing category registry exposed via the Xtream/XMLTV APIs.
+model IPTVCategory {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @db.Uuid
+  kind       String // live | movie | series
+  sourceType String // xtream | m3u | local
+  sourceRef  String?
+  externalId String
+  name       String
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+
+  @@unique([tenantId, kind, externalId])
+  @@index([tenantId, kind])
+}
+
+/// Operator-managed M3U/M3U8 playlist source — the source type that was missing.
+/// Remote URLs are stored AES-256-GCM encrypted via the existing credential vault.
+model M3USource {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @db.Uuid
+  name          String
+  urlEncrypted  String?
+  contentHash   String?
+  enabled       Boolean   @default(true)
+  lastSyncAt    DateTime? @db.Timestamptz(6)
+  lastError     String?
+  channelCount  Int       @default(0)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@unique([tenantId, name])
+  @@index([tenantId, enabled])
+}
+
+/// End-user IPTV lineup credentials (Xtream-style username/password).
+/// Distinct from AppUser (platform identity): an IPTVAccount is the credential
+/// set an IPTV client presents to player_api.php / get.php / xmltv.php.
+model IPTVAccount {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String    @db.Uuid
+  userId         String?   @db.Uuid
+  username       String
+  passwordHash   String
+  status         String    @default("active")
+  maxConnections Int       @default(1)
+  expiresAt      DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@unique([tenantId, username])
+  @@index([tenantId, status])
+}
+
+/// Active IPTV connection registry for connection-limit enforcement on
+/// player_api.php/get.php. Lightweight and tenant-scoped.
+model IPTVConnection {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  accountId String   @db.Uuid
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  expiresAt DateTime @db.Timestamptz(6)
+
+  @@index([tenantId, accountId, expiresAt])
+  @@index([expiresAt])
+}
+
+/// EPG channel mapping (XMLTV <channel id> -> our catalog row).
+model EPGChannel {
+  id          String       @id @default(uuid()) @db.Uuid
+  tenantId    String       @db.Uuid
+  xmltvId     String
+  displayName String
+  icon        String?
+  lang        String       @default("ar")
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(6)
+  programs    EPGProgram[]
+
+  @@unique([tenantId, xmltvId])
+  @@index([tenantId])
+}
+
+model EPGProgram {
+  id           String     @id @default(uuid()) @db.Uuid
+  tenantId     String     @db.Uuid
+  epgChannelId String     @db.Uuid
+  start        DateTime   @db.Timestamptz(6)
+  stop         DateTime   @db.Timestamptz(6)
+  title        String
+  subTitle     String?
+  desc         String?
+  category     String?
+  language     String?
+  icon         String?
+  createdAt    DateTime   @default(now()) @db.Timestamptz(6)
+  channel      EPGChannel @relation(fields: [epgChannelId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, epgChannelId, start])
+  @@index([tenantId, start, stop])
+}
+
+/// Configurable transcoding quality profile (replaces the hardcoded worker ladder).
+model TranscodingProfile {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  name        String
+  widthPx     Int
+  heightPx    Int
+  bitrateKbps Int
+  videoCodec  String   @default("h264")
+  audioCodec  String   @default("aac")
+  container   String   @default("hls")
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([tenantId, name])
+}
+
+/// Durable record of a source synchronization run (Xtream/M3U/XMLTV).
+model IPTVSyncJob {
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @db.Uuid
+  sourceType String // xtream | m3u | xmltv
+  sourceRef  String?
+  action     String // full | incremental
+  status     String    @default("queued")
+  added      Int       @default(0)
+  changed    Int       @default(0)
+  removed    Int       @default(0)
+  error      String?
+  startedAt  DateTime? @db.Timestamptz(6)
+  finishedAt DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([tenantId, sourceType, status])
+}
+
 enum TitleKind {
   MOVIE
   SERIES

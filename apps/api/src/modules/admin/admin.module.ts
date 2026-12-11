@@ -24,6 +24,6 @@ import { XtreamHealthService } from './xtream-health.service';
 @Module({
   controllers: [PublicBrandingController, TenantSettingsController, PrivateMediaController, ExternalPlaybackController, ExternalChannelsController, ExternalServersController, AdminController, XtreamServersController, XtreamCatalogSyncController],
   providers: [TenantSettingsService, ExternalPlaybackSessionService, ExternalReportsService, ExternalChannelsService, ExternalMonitorService, ExternalServersService, XtreamSyncRunner, XtreamProviderAdapter, AdminService, XtreamServersService, XtreamHealthService, XtreamCatalogSyncService],
-  exports: [AdminService, XtreamHealthService],
+  exports: [AdminService, XtreamHealthService, XtreamServersService],
 })
 export class AdminModule {}

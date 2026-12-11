@@ -1,9 +1,17 @@
 import { Injectable } from '@nestjs/common';
+import { Readable } from 'stream';
 import { S3Client, PutObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 export interface PresignedUpload { uploadUrl: string; objectKey: string; contentType: string }
 export interface PresignedDownload { downloadUrl: string; objectKey: string; expiresIn: number }
+
+/** Result of a ranged object-storage fetch for VOD streaming. */
+export interface StorageStreamResult {
+  status: number;
+  headers: Record<string, string | number | undefined>;
+  body: Readable;
+}
 
 @Injectable()
 export class StorageService {
@@ -61,5 +69,30 @@ export class StorageService {
   }
   async checkConnectivity(): Promise<boolean> {
     try { await this.client(this.internalEndpoint).send(new HeadBucketCommand({ Bucket: this.bucket })); return true; } catch { return false; }
+  }
+
+  /**
+   * Stream an object from S3/MinIO without buffering — for VOD HLS manifests
+   * and media segments. Supports Range requests for VOD seeking.
+   *
+   * @param objectKey  S3 key (e.g. "hls/{assetId}/master.m3u8")
+   * @param range      Optional HTTP Range header value (e.g. "bytes=0-1023")
+   * @returns status (200 or 206), response headers, and a Readable body stream.
+   */
+  async streamObject(objectKey: string, range?: string): Promise<StorageStreamResult> {
+    const commandInput: ConstructorParameters<typeof GetObjectCommand>[0] = {
+      Bucket: this.bucket, Key: objectKey,
+    };
+    if (range) commandInput.Range = range;
+    const result = await this.client(this.internalEndpoint).send(new GetObjectCommand(commandInput));
+    if (!result.Body) throw new Error('Empty S3 response body');
+    const status = result.$metadata.httpStatusCode === 206 ? 206 : 200;
+    const headers: Record<string, string | number | undefined> = {};
+    if (result.ContentLength !== undefined) headers['content-length'] = result.ContentLength;
+    if (result.ContentRange) headers['content-range'] = result.ContentRange;
+    if (result.ContentType) headers['content-type'] = result.ContentType;
+    if (result.ETag) headers['etag'] = result.ETag;
+    if (status === 206) headers['accept-ranges'] = 'bytes';
+    return { status, headers, body: result.Body as Readable };
   }
 }

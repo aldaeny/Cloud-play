@@ -11,6 +11,7 @@ import * as path from 'path';
 import {PostgresRateLimiter,sharedRateLimiter} from './common/shared-rate-limiter';
 import { rateLimiter } from './common/rate-limiter';
 import { validateProductionConfig } from './common/production-config';
+import { RequestMethod } from '@nestjs/common';
 
 // Load .env file explicitly for production builds (from apps/api/.env)
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
@@ -19,8 +20,18 @@ async function bootstrap() {
   validateProductionConfig(process.env);
   const app = await NestFactory.create(AppModule);
 
-  // Global API prefix
-  app.setGlobalPrefix('api');
+  // Global API prefix. Xtream/IPTV consumer endpoints (player_api.php, get.php,
+  // xmltv.php, /iptv/stream, /iptv/segment) sit at the server root so IPTV
+  // clients can point at them like a real Xtream panel.
+  app.setGlobalPrefix('api', {
+    exclude: [
+      { path: 'player_api.php', method: RequestMethod.ALL },
+      { path: 'get.php', method: RequestMethod.ALL },
+      { path: 'xmltv.php', method: RequestMethod.ALL },
+      { path: 'iptv/stream/(.*)', method: RequestMethod.ALL },
+      { path: 'iptv/segment/(.*)', method: RequestMethod.ALL },
+    ],
+  });
 
   const prisma = app.get(PrismaService);
 
