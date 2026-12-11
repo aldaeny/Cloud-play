@@ -38,10 +38,10 @@ const T = {
   },
   en: {
     heading: 'World directory',
-    intro: 'Channels from the open, community-maintained iptv-org directory. Not individually verified by us — some may not work in your region or may be temporarily down.',
+    intro: 'Channels from the open, community-maintained iptv-org directory. We have not verified each one. Some may not work in your region or may be down.',
     search: 'Search channels…', country: 'All countries', allCategories: 'All categories',
     favoritesOnly: 'Favorites only', loading: 'Loading directory…',
-    failed: 'Could not load the world directory right now. Please try again shortly.',
+    failed: 'Could not load the world directory. Try again.',
     retry: 'Retry', empty: 'No matching channels.',
     loadMore: 'Load more', remaining: 'more channels',
     count: 'channels', play: 'Play', addFav: 'Add favorite', removeFav: 'Remove favorite',

@@ -19,7 +19,7 @@ const FAVORITES = 'cloudplay-library-favorites-v1';
 const T = {
   ar: {
     heading: 'مكتبة الأفلام الكاملة',
-    intro: 'آلاف الأفلام الطويلة من الملك العام على Internet Archive — ابحث وشاهد مباشرة. الأسماء العربية والبوسترات والأوصاف تُثرَى من TMDB عندما يتوفر مفتاحه.',
+    intro: 'آلاف الأفلام الطويلة من الملك العام على Internet Archive. ابحث وشاهد مباشرة. تُضاف الأسماء العربية والبوسترات والأوصاف من TMDB عند توفر مفتاحه.',
     search: 'ابحث عن فيلم بالإنجليزية…',
     loading: 'جاري تحميل المكتبة…', loadingMore: 'جاري تحميل المزيد…',
     failed: 'تعذّر تحميل المكتبة الآن. حاول بعد قليل.', retry: 'إعادة المحاولة',
@@ -27,7 +27,7 @@ const T = {
     loadMore: 'تحميل المزيد', remaining: 'فيلم إضافي', count: 'فيلم',
     play: 'تشغيل الفيلم', addFav: 'إضافة للمفضلة', removeFav: 'إزالة من المفضلة',
     loadingDetails: 'جاري تجهيز الفيلم…',
-    detailsFailed: 'تعذر تجهيز هذا الفيلم — قد لا يحتوي ملفاً قابلاً للتشغيل.',
+    detailsFailed: 'تعذر تجهيز هذا الفيلم. قد لا يحتوي ملفاً قابلاً للتشغيل.',
     source: 'المصدر', archive: 'Internet Archive',
     tmdbNote: 'الاسم والصورة والوصف بالعربية من TMDB عندما تتوفر ترجمة.',
     favNote: 'المفضلة محفوظة على هذا الجهاز.',
@@ -35,7 +35,7 @@ const T = {
   },
   en: {
     heading: 'Full film library',
-    intro: 'Thousands of full-length public-domain films on Internet Archive — search and watch instantly. Arabic names, posters and descriptions are enriched from TMDB when its key is set.',
+    intro: 'Thousands of full-length public-domain films on Internet Archive. Search and watch them directly. Arabic names, posters and descriptions come from TMDB when its key is set.',
     search: 'Search films…',
     loading: 'Loading library…', loadingMore: 'Loading more…',
     failed: 'Could not load the library right now. Try again shortly.', retry: 'Retry',
@@ -43,7 +43,7 @@ const T = {
     loadMore: 'Load more', remaining: 'more films', count: 'films',
     play: 'Play film', addFav: 'Add favorite', removeFav: 'Remove favorite',
     loadingDetails: 'Preparing film…',
-    detailsFailed: 'This film could not be prepared — it may have no playable file.',
+    detailsFailed: 'This film could not be prepared. It may have no playable file.',
     source: 'Source', archive: 'Internet Archive',
     tmdbNote: 'Arabic name, poster and overview from TMDB when a translation exists.',
     favNote: 'Favorites are stored on this device.',

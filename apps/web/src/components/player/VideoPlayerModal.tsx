@@ -176,7 +176,7 @@ export function VideoPlayerModal({ channel, language, favorite, onFavoriteToggle
 
         {mini && nativePip && (
           <button type="button" onClick={restore} className="tw-w-full tw-bg-ink tw-px-3 tw-py-2 tw-text-xs tw-font-semibold tw-text-violet hover:tw-bg-panelHover">
-            {ar ? 'البث في نافذة عائمة — اضغط للعودة' : 'Playing in a floating window — tap to return'}
+            {ar ? 'البث في نافذة عائمة. اضغط للعودة.' : 'Playing in a floating window. Tap to return.'}
           </button>
         )}
         {!mini && (

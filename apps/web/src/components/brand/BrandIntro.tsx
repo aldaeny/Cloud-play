@@ -131,7 +131,7 @@ export default function BrandIntro({
           </button>
         )}
         <span className="cp-sr-only" aria-live="polite">
-          {lang === 'ar' ? 'شعار كلاود بلاي: كل ما تحب مشاهدته في مكان واحد' : 'Cloud Play: everything you love, in one place'}
+          {lang === 'ar' ? 'شعار كلاود بلاي. كل ما تحب مشاهدته في مكان واحد' : 'Cloud Play logo. Everything you love, in one place'}
         </span>
       </div>
     </div>

@@ -38,7 +38,7 @@ export default function FilmCard({
     <Link
       href={`/movies/${film.id}`}
       className={['cp-film-card', className ?? ''].filter(Boolean).join(' ')}
-      aria-label={`${title} — ${t('common.details')}`}
+      aria-label={`${title}, ${t('common.details')}`}
     >
       <span className="cp-film-card__art">
         {broken ? (

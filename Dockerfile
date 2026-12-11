@@ -1,0 +1,12 @@
+FROM node:22-alpine
+WORKDIR /app
+COPY . .
+ARG NEXT_PUBLIC_SUPABASE_URL
+ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
+ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
+ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
+RUN npm ci && npm run build -w apps/web
+ENV NODE_ENV=production
+WORKDIR /app/apps/web
+EXPOSE 8080
+CMD ["sh", "-c", "exec /app/node_modules/.bin/next start -H 0.0.0.0 -p ${PORT:-8080}"]

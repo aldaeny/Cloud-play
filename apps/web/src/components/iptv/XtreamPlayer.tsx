@@ -599,7 +599,7 @@ export default function XtreamPlayer({ language }: { language: Language }) {
                   ? <img className="pp-art" src={item.icon} alt="" loading="lazy" />
                   : <span className="pp-art pp-art-fallback" aria-hidden="true">{item.name.slice(0, 1)}</span>}
                 <span className="pp-name">
-                  {series && item.season ? `${t.season} ${item.season} · ${t.episode} ${item.episode} — ${item.name}` : item.name}
+                  {series && item.season ? `${t.season} ${item.season} · ${t.episode} ${item.episode} · ${item.name}` : item.name}
                   {item.rating && <small> ⭐ {item.rating}</small>}
                 </span>
                 <span className="pp-play">{kind === 'series' && !series ? t.episodes : t.play}</span>

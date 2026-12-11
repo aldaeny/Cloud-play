@@ -56,7 +56,7 @@ const T = {
 const ERRORS: Record<Language, Record<string, string>> = {
   ar: {
     DISABLED: 'الربط معطّل على السيرفر.', NOT_CONFIGURED: 'بيانات الاتصال غير مكتملة.',
-    HTTP_DISABLED: 'HTTP غير مفعّل في الإعدادات.', UPSTREAM_BLOCKED: 'السيرفر رفض الاتصال — تحقّق من الحساب.',
+    HTTP_DISABLED: 'HTTP غير مفعّل في الإعدادات.', UPSTREAM_BLOCKED: 'السيرفر رفض الاتصال. تحقّق من الحساب.',
     UPSTREAM_ERROR: 'تعذّر الاتصال بالسيرفر.', INVALID_INPUT: 'طلب غير صالح.',
     RATE_LIMIT: 'طلبات كثيرة، انتظر دقيقة.', SIGN_IN_REQUIRED: 'يلزم تسجيل الدخول.',
     NOT_AUTHORIZED: 'هذا الحساب غير مصرّح.', OWNER_NOT_SET: 'لم يُحدَّد حساب المالك بعد.',
@@ -64,7 +64,7 @@ const ERRORS: Record<Language, Record<string, string>> = {
   },
   en: {
     DISABLED: 'The integration is disabled on the server.', NOT_CONFIGURED: 'Connection settings are incomplete.',
-    HTTP_DISABLED: 'HTTP is not enabled in settings.', UPSTREAM_BLOCKED: 'The server rejected the connection — check the account.',
+    HTTP_DISABLED: 'HTTP is not enabled in settings.', UPSTREAM_BLOCKED: 'The server rejected the connection. Check the account.',
     UPSTREAM_ERROR: 'Could not reach the server.', INVALID_INPUT: 'Invalid request.',
     RATE_LIMIT: 'Too many requests, wait a minute.', SIGN_IN_REQUIRED: 'Sign-in required.',
     NOT_AUTHORIZED: 'This account is not authorized.', OWNER_NOT_SET: 'No owner account configured yet.',
@@ -370,7 +370,7 @@ export default function PrivatePlayer({ language, initialKind = 'live' }: { lang
                   ? <img className="pp-art" src={item.icon} alt="" loading="lazy" />
                   : <span className="pp-art pp-art-fallback" aria-hidden="true">{item.name.slice(0, 1)}</span>}
                 <span className="pp-name">
-                  {series && item.season ? `${t.season} ${item.season} · ${t.episode} ${item.episode} — ${item.name}` : item.name}
+                  {series && item.season ? `${t.season} ${item.season} · ${t.episode} ${item.episode} · ${item.name}` : item.name}
                 </span>
                 <span className="pp-play">{kind === 'series' && !series ? t.episodes : t.play}</span>
               </button>

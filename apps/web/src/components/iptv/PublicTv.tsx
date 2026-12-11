@@ -34,7 +34,7 @@ const FAVORITES = 'cloudplay-tv-favorites-v1';
 const T = {
   ar: {
     heading: 'بث مباشر مجاني',
-    intro: 'دليل القنوات — التشغيل يتطلب تسجيل الدخول وموافقة الحقوق والمصدر.',
+    intro: 'دليل القنوات. التشغيل يتطلب تسجيل الدخول وموافقة الحقوق والمصدر.',
     all: 'الكل', iraq: 'العراق', news: 'أخبار واقتصاد', gulf: 'الخليج', levant: 'بلاد الشام', sport: 'رياضة', world: 'عالمية',
     search: 'ابحث عن قناة…', favoritesOnly: 'المفضلة فقط',
     loading: 'جاري تحميل القنوات…', empty: 'لا توجد قنوات مطابقة.',
@@ -43,13 +43,13 @@ const T = {
     addFav: 'إضافة للمفضلة', removeFav: 'إزالة من المفضلة',
     source: 'المصدر الرسمي', nowPlaying: 'يُشغّل الآن',
     attribution: 'التشغيل يمر عبر الخادم المحمي بعد التحقق من الحساب والحقوق والتوفر.',
-    playbackHelp: 'إذا لم تعمل قناة، قد يكون المصدر متوقفاً مؤقتاً أو يمنع التشغيل من مواقع أخرى — افتح صفحتها الرسمية.',
+    playbackHelp: 'إذا لم تعمل قناة، فقد يكون المصدر متوقفاً أو يمنع التشغيل من مواقع أخرى. افتح صفحتها الرسمية.',
     favNote: 'المفضلة محفوظة على هذا الجهاز، وتُزامَن مع حسابك المجاني إذا سجّلت الدخول.',
     operator: 'قنوات المشغّل',
   },
   en: {
     heading: 'Free live TV',
-    intro: 'Channels the broadcasters themselves stream free online — no sign-in, no subscription.',
+    intro: 'Channels the broadcasters stream free online. No sign-in, no subscription.',
     all: 'All', iraq: 'Iraq', news: 'News & business', gulf: 'Gulf', levant: 'Levant', sport: 'Sport', world: 'International',
     search: 'Search channels…', favoritesOnly: 'Favorites only',
     loading: 'Loading channels…', empty: 'No matching channels.',
@@ -58,7 +58,7 @@ const T = {
     addFav: 'Add favorite', removeFav: 'Remove favorite',
     source: 'Official source', nowPlaying: 'Now playing',
     attribution: 'Playback uses the protected backend and requires sign-in, source approval and valid rights.',
-    playbackHelp: 'If a channel does not play, its source may be temporarily down or may block other sites — open its official page.',
+    playbackHelp: 'If a channel does not play, its source may be down or blocking other sites. Open its official page.',
     favNote: 'Favorites are stored on this device and sync to your free account if you sign in.',
     operator: 'Operator channels',
   },

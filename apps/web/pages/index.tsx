@@ -106,7 +106,7 @@ export default function Home({ curatedChannelCount }: { curatedChannelCount: num
     <div className={classes} id="top" style={brandingStyle(brand, appearance.theme)} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       <IntroLayer />
       <Head>
-        <title>{brand ? `${brandName} — ${t('home.kicker')}` : `Cloud Play Iraq | ${t('home.title').replace('\n', ' ')}`}</title>
+        <title>{brand ? `${brandName} | ${t('home.kicker')}` : `Cloud Play Iraq | ${t('home.title').replace('\n', ' ')}`}</title>
         <meta name="description" content={t('home.subtitle')} />
         {!brand && <link rel="canonical" href="https://cloud-play-iraq.vercel.app/" />}
         <meta name="color-scheme" content="dark light" />

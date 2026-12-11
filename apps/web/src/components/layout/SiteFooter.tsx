@@ -15,7 +15,7 @@ export default function SiteFooter() {
     <footer className="cp-footer">
       <div className="cp-footer__inner shell">
         <div className="cp-footer__brand">
-          <Link href="/" aria-label={`${t('header.home')} — ${brandName}`}><CloudPlayBrand /></Link>
+          <Link href="/" aria-label={`${t('header.home')}, ${brandName}`}><CloudPlayBrand /></Link>
           <p>{t('footer.tagline')}</p>
           <div className="cp-footer__meta">
             <span className="cp-badge"><span className="cp-badge__dot" />{t('common.free')}</span>

@@ -306,7 +306,7 @@ export function VideoPlayer({ src:requestedSrc, type, poster, title, isLive, aut
   };
   useEffect(() => () => { if (flashTimer.current) clearTimeout(flashTimer.current); }, []);
 
-  return <div ref={containerRef} className="cp-player media-player" dir="ltr" tabIndex={0} role="region" aria-label={`${t('common.play')} — ${title}`} onKeyDown={onKeyDown} onPointerMove={showControls} onPointerDown={showControls} onFocusCapture={showControls} data-controls-hidden={!controlsVisible && status === 'playing' && !settingsOpen} data-playback-status={status}>
+  return <div ref={containerRef} className="cp-player media-player" dir="ltr" tabIndex={0} role="region" aria-label={`${t('common.play')}, ${title}`} onKeyDown={onKeyDown} onPointerMove={showControls} onPointerDown={showControls} onFocusCapture={showControls} data-controls-hidden={!controlsVisible && status === 'playing' && !settingsOpen} data-playback-status={status}>
     <video ref={videoRef} poster={poster} playsInline preload="metadata" muted={muted} aria-label={title}
       onClick={() => { if (!window.matchMedia('(pointer: coarse)').matches) togglePlay(); }}
       onPointerUp={onVideoPointerUp}

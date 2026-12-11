@@ -20,7 +20,7 @@ const PAGE_SIZE = 60;
 const COPY = {
   ar: {
     heading: 'مكتبة الأفلام الكلاسيكية',
-    intro: 'آلاف الأفلام الكاملة من الملك العام مستضافة على Internet Archive — تشغيل مباشر بلا حساب.',
+    intro: 'آلاف الأفلام الكاملة من الملك العام مستضافة على Internet Archive. تشغيل مباشر بلا حساب.',
     search: 'ابحث عن فيلم…',
     loadMore: 'تحميل المزيد',
     loading: 'جاري تحميل المكتبة…',
@@ -35,7 +35,7 @@ const COPY = {
   },
   en: {
     heading: 'Classic film library',
-    intro: 'Thousands of full public-domain films hosted on Internet Archive — direct playback, no account.',
+    intro: 'Thousands of full public-domain films hosted on Internet Archive. Playback is direct, with no account.',
     search: 'Search films…',
     loadMore: 'Load more',
     loading: 'Loading the library…',

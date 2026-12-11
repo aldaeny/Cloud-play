@@ -6,7 +6,7 @@ type Language = 'ar' | 'en';
 const T = {
   ar: {
     heading: 'قنوات مفتوحة على القمر الصناعي',
-    intro: 'هذه الشبكات تبثّ مجاناً بالفضائيات، لكن لم نتحقق من بث ويب مفتوح لها يصلح للتشغيل هنا — لذلك نعرض ترددها ورابطها الرسمي بدل اختراع رابط لا يعمل.',
+    intro: 'هذه الشبكات تبثّ مجاناً عبر الأقمار الصناعية. لم نتحقق من بث ويب مفتوح يصلح للتشغيل هنا، لذلك نعرض ترددها ورابطها الرسمي بدل رابط لم نتحقق من عمله.',
     notPlayable: 'لا تُشغّل داخل المنصة',
     coverage: 'ماذا تنقل',
     why: 'وضع البث على الإنترنت',
@@ -14,12 +14,12 @@ const T = {
     satellite: 'القمر', frequency: 'التردد', polarization: 'الاستقطاب', symbolRate: 'معدل الترميز', fec: 'FEC', standard: 'النظام',
     horizontal: 'أفقي H', vertical: 'عمودي V',
     official: 'الموقع الرسمي',
-    disclaimer: 'الترددات منقولة من قوائم رصد الأقمار وقد تتغيّر — تحقّق منها على الموقع الرسمي أو أعد البحث في الرسيفر.',
+    disclaimer: 'الترددات منقولة من قوائم رصد الأقمار وقد تتغيّر. تحقّق منها على الموقع الرسمي، أو أعد البحث في الرسيفر.',
     collected: 'تاريخ الجمع: 8 نوفمبر 2026',
   },
   en: {
     heading: 'Free-to-air sports on satellite',
-    intro: 'These networks broadcast free over satellite, but no open web stream could be verified for playback here — so we publish their tuning details and official page instead of inventing a link that does not work.',
+    intro: 'These networks broadcast free over satellite. We could not verify an open web stream that plays here, so we list their tuning details and official page instead of a link that does not work.',
     notPlayable: 'Not playable inside the platform',
     coverage: 'What it carries',
     why: 'Online streaming status',
@@ -27,7 +27,7 @@ const T = {
     satellite: 'Satellite', frequency: 'Frequency', polarization: 'Polarization', symbolRate: 'Symbol rate', fec: 'FEC', standard: 'Standard',
     horizontal: 'Horizontal H', vertical: 'Vertical V',
     official: 'Official site',
-    disclaimer: 'Tuning details come from public satellite-monitoring listings and may change — confirm on the official site or rescan your receiver.',
+    disclaimer: 'Tuning details come from public satellite-monitoring listings and may change. Confirm them on the official site or rescan your receiver.',
     collected: 'Collected: 8 November 2026',
   },
 };

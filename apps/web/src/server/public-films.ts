@@ -38,7 +38,7 @@ const PD = {
   license: 'public-domain' as const,
   licenseLabel: 'ملك عام',
   licenseUrl: 'https://archive.org/details/feature_films',
-  credit: 'Internet Archive — Feature Films',
+  credit: 'Internet Archive, Feature Films',
 };
 
 function archive(
@@ -58,10 +58,10 @@ const ARCHIVE_FILMS: PublicFilm[] = [
   // ——— Screwball & comedy ———
   archive('his-girl-friday', 'his_girl_friday', 'His Girl Friday', 'فتاته يوم الجمعة', '1940', 'comedy',
     'صحافية بارعة يريد رئيس تحريرها أن يستعيدها قبل زواجها، فتتورط في قضية إعدام. من أسرع الكوميديا الحوارية في تاريخ السينما.',
-    'A star reporter is about to remarry, so her editor pulls her into one last story — a looming execution. One of the fastest-talking comedies ever made.'),
+    'A star reporter is about to remarry, so her editor pulls her into one last story, a looming execution. It is one of the fastest-talking comedies ever made.'),
   archive('my-favorite-brunette', 'my_favorite_brunette', 'My Favorite Brunette', 'سمراؤي المفضلة', '1947', 'comedy',
     'مصوّر أطفال يحلم بأن يكون محققاً خاصاً، فيجد نفسه متهماً بجريمة قتل. بطولة بوب هوب.',
-    'A baby photographer who dreams of being a private eye is mistaken for one — and framed for murder. Starring Bob Hope.'),
+    'A baby photographer who dreams of being a private eye is mistaken for one and framed for murder. Starring Bob Hope.'),
   archive('the-flying-deuces', 'TheFlyingDeuces', 'The Flying Deuces', 'لوريل وهاردي في الفيلق', '1939', 'comedy',
     'لوريل وهاردي ينضمان إلى الفيلق الأجنبي الفرنسي هرباً من خيبة أمل عاطفية. من أشهر أفلام الثنائي.',
     'Laurel and Hardy join the French Foreign Legion to escape a broken heart. One of the duo’s best-loved features.'),
@@ -70,7 +70,7 @@ const ARCHIVE_FILMS: PublicFilm[] = [
     'A bored young heir is dared by his doctor to live a year earning his own keep. Starring Cary Grant.'),
   archive('the-pawnshop', 'CC_1916_10_02_ThePawnshop', 'The Pawnshop', 'محل الرهونات', '1916', 'comedy',
     'تشارلي شابلن موظف في محل رهونات يحوّل كل شيء إلى فوضى. فيلم قصير صامت من عصر السينما الأول.',
-    'Charlie Chaplin works in a pawnshop and turns every transaction into chaos. A silent short from cinema’s first golden age.'),
+    'Charlie Chaplin works in a pawnshop and turns every transaction into chaos. A silent short from the early years of cinema.'),
 
   // ——— Film noir & mystery ———
   archive('scarlet-street', 'ScarletStreet', 'Scarlet Street', 'شارع القرمزي', '1945', 'noir',
@@ -104,10 +104,10 @@ const ARCHIVE_FILMS: PublicFilm[] = [
     'An eccentric millionaire offers five strangers a fortune to survive one night in a haunted house. Starring Vincent Price.'),
   archive('carnival-of-souls', 'CarnivalofSouls', 'Carnival of Souls', 'كرنفال الأرواح', '1962', 'horror',
     'ناجية وحيدة من حادث غرق تنجذب إلى متنزه مهجور ومدينة أشباح. فيلم مؤثر أيقوني بميزانية ضئيلة.',
-    'The sole survivor of a car crash is drawn to an abandoned pavilion and its ghostly visitors. A hugely influential low-budget horror film.'),
+    'The sole survivor of a car crash is drawn to an abandoned pavilion and its ghostly visitors. A low-budget horror film that influenced many later films.'),
   archive('nosferatu', 'Nosferatu_most_complete_version_93_mins.', 'Nosferatu', 'نوسفيراتو', '1922', 'horror',
-    'أول اقتباس سينمائي لـ«دراكولا»، صامت وألماني، وأحد أعظم أفلام الرعب في التاريخ.',
-    'The first screen adaptation of Dracula — a German silent film and one of the most enduring horror works ever made.'),
+    'أول اقتباس سينمائي لـ«دراكولا»، صامت وألماني.',
+    'The first screen adaptation of Dracula, a German silent film.'),
   archive('the-ghoul', 'TheGhoul', 'The Ghoul', 'الغول', '1933', 'horror',
     'عالم مصريات بريطاني يعود من الموت ليطارد من سرق جوهرة دفن معه. من أوائل أفلام الرعب البريطانية.',
     'A British Egyptologist returns from the dead to hunt whoever stole the jewel buried with him. An early British horror film.'),
@@ -120,7 +120,7 @@ const ARCHIVE_FILMS: PublicFilm[] = [
     'مربي ماشية ثري في الغرب الأمريكي يصارع زوجته العائدة وابنته المتمردة. كوميديا غربية بطولة جون وين.',
     'A wealthy cattle baron battles his returning wife and headstrong daughter. A Western comedy starring John Wayne.'),
   archive('santa-fe-trail', 'Santa_Fe_Trail_movie', 'Santa Fe Trail', 'درب سانتا فيه', '1940', 'western',
-    'ضباط جيش شباب — بينهم ستر وكاستر — يتورطون في صراع إلغاء العبودية قبل الحرب الأهلية. مع إرول فلين ورونالد ريغان.',
+    'ضباط جيش شباب، بينهم ستر وكاستر، يتورطون في صراع إلغاء العبودية قبل الحرب الأهلية. مع إرول فلين ورونالد ريغان.',
     'Young army officers, among them Stuart and Custer, are drawn into the abolitionist conflict before the Civil War. With Errol Flynn and Ronald Reagan.'),
   archive('only-the-valiant', 'OnlytheValaint', 'Only the Valiant', 'الشجعان فقط', '1951', 'western',
     'ضابط منبوذ يقود حفنة رجال في ممر جبلي لصدّ هجوم. بطولة غريغوري بيك.',
@@ -178,7 +178,7 @@ const ARCHIVE_FILMS: PublicFilm[] = [
     en: 'A retelling of the Ramayana through multiple animation styles and 1920s blues songs, released into the public domain by its maker.',
     source: 'https://archive.org/details/Sita_Sings_the_Blues',
     license: 'public-domain',
-    licenseLabel: 'CC0 — ملك عام',
+    licenseLabel: 'CC0، ملك عام',
     licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
     credit: 'Nina Paley',
   },
@@ -191,7 +191,7 @@ const BLENDER_FILMS: PublicFilm[] = [
     ar: 'أرنب ضخم طيّب يواجه ثلاثة قوارض متنمّرة في يوم مشمس.',
     en: 'A gentle giant rabbit takes on three bullying rodents on a sunny day.',
     source: 'https://archive.org/details/BigBuckBunny_328', license: 'cc-by', licenseLabel: 'CC BY 3.0',
-    licenseUrl: 'https://creativecommons.org/licenses/by/3.0/', credit: '© Blender Foundation — peach.blender.org',
+    licenseUrl: 'https://creativecommons.org/licenses/by/3.0/', credit: '© Blender Foundation, peach.blender.org',
   },
   {
     id: 'sintel', archiveId: 'Sintel', still: '/art/films/sintel-still.jpg',
@@ -199,7 +199,7 @@ const BLENDER_FILMS: PublicFilm[] = [
     ar: 'فتاة تقطع أرضاً قاسية بحثاً عن تنّين صغير ربّته ثم فقدته.',
     en: 'A lonely girl crosses a harsh world searching for the baby dragon she once rescued.',
     source: 'https://archive.org/details/Sintel', license: 'cc-by', licenseLabel: 'CC BY 3.0',
-    licenseUrl: 'https://creativecommons.org/licenses/by/3.0/', credit: '© Blender Foundation — durian.blender.org',
+    licenseUrl: 'https://creativecommons.org/licenses/by/3.0/', credit: '© Blender Foundation, durian.blender.org',
   },
 ];
 

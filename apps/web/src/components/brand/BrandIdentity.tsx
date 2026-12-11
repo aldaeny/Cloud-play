@@ -64,7 +64,7 @@ export default function BrandIdentity() {
   }, []);
 
   const identityText = useCallback(() => [
-    'Cloud Play — ENTERTAINMENT ANYWHERE',
+    'Cloud Play. ENTERTAINMENT ANYWHERE',
     lang === 'ar' ? 'كل ما تحب مشاهدته في مكان واحد' : 'Everything you love, in one place',
     'أفلام • مسلسلات • قنوات • بث مباشر',
     '',
@@ -222,8 +222,8 @@ export default function BrandIdentity() {
 
         <p className="cp-note cp-brand-footnote">
           {lang === 'ar'
-            ? 'المظهر واللغة هنا يُطبّقان فوراً على كل الموقع ويُحفظان على هذا الجهاز — نفس ما تجده في الإعدادات.'
-            : 'Appearance and language here apply to the whole site instantly and persist on this device — the same state Settings uses.'}
+            ? 'المظهر واللغة هنا يُطبّقان على الموقع كله فوراً ويُحفظان على هذا الجهاز. هما نفس ما تجده في الإعدادات.'
+            : 'Appearance and language apply to the whole site at once and persist on this device. They match the settings on the Settings page.'}
         </p>
       </section>
 

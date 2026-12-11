@@ -84,7 +84,7 @@ export default function AppHeader({
   return (
     <header className="app-header">
       <div className="app-header-inner">
-        <Link href="/" className="app-header-brand" aria-label={`${t('header.home')} — Cloud Play`}>
+        <Link href="/" className="app-header-brand" aria-label={`${t('header.home')}, Cloud Play`}>
           <CloudPlayBrand />
         </Link>
 
