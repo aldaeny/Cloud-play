@@ -63,6 +63,11 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL for postgres service}
       REDIS_URL: redis://redis:6379
       STORAGE_ENDPOINT: http://minio:9000
+      # IPTV consumer API (player_api.php / get.php / xmltv.php + secure stream proxy).
+      # Secrets come from .env via env_file above; production MUST override these.
+      IPTV_STREAM_TOKEN_SECRET: ${IPTV_STREAM_TOKEN_SECRET:-}
+      IPTV_STREAM_TOKEN_TTL_HOURS: ${IPTV_STREAM_TOKEN_TTL_HOURS:-4}
+      DEFAULT_TENANT_ID: ${DEFAULT_TENANT_ID:-}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
