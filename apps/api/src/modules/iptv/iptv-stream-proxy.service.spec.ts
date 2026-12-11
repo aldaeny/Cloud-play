@@ -1,0 +1,74 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { IptvStreamProxyService } from './iptv-stream-proxy.service';
+import { XtreamApiService } from './xtream-api.service';
+import { IptvAccountService } from './iptv-account.service';
+import { XtreamServersService } from '../admin/xtream-servers.service';
+import { XtreamHealthService } from '../admin/xtream-health.service';
+import { signStreamToken } from './stream-token';
+import type { Request, Response } from 'express';
+
+/**
+ * Proxy auth/segment tests. The upstream fetch (pinnedProviderRequest) is
+ * network-bound and intentionally not exercised here — these tests prove the
+ * security envelope: invalid token, revoked account, missing stream, and
+ * cross-origin segment denial all fail closed.
+ */
+describe('IptvStreamProxyService (security envelope)', () => {
+  const prisma: any = {
+    iPTVAccount: { findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn() },
+    iPTVConnection: { count: jest.fn(), create: jest.fn(), deleteMany: jest.fn(), updateMany: jest.fn() },
+    externalChannel: { findFirst: jest.fn(), findMany: jest.fn() },
+    title: { findFirst: jest.fn(), findMany: jest.fn() },
+  };
+  let proxy: IptvStreamProxyService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.IPTV_STREAM_TOKEN_SECRET = 'a'.repeat(48);
+    process.env.XTREAM_ENCRYPTION_KEY = 'b'.repeat(64);
+    const vault = new XtreamServersService(prisma, new XtreamHealthService());
+    const accounts = new IptvAccountService(prisma);
+    const api = new XtreamApiService(prisma, vault, accounts);
+    proxy = new IptvStreamProxyService(prisma, vault, accounts, api);
+  });
+  afterAll(() => {
+    delete process.env.IPTV_STREAM_TOKEN_SECRET;
+    delete process.env.XTREAM_ENCRYPTION_KEY;
+  });
+
+  const mockRes = () => {
+    const res: any = { status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis(), send: jest.fn().mockReturnThis(), setHeader: jest.fn().mockReturnThis(), type: jest.fn().mockReturnThis() };
+    return res as unknown as Response;
+  };
+
+  it('rejects an invalid token with 403', async () => {
+    await expect(proxy.serveStream('garbage', 'm3u8', {} as Request, mockRes())).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('rejects a valid token whose account is disabled (fail closed)', async () => {
+    const token = signStreamToken('acc-1', 't-1', 'ch-1', 'live');
+    prisma.iPTVAccount.findUnique.mockResolvedValue({ id: 'acc-1', tenantId: 't-1', status: 'disabled', maxConnections: 1, expiresAt: null });
+    await expect(proxy.serveStream(token, 'm3u8', {} as Request, mockRes())).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('returns 404 when the stream no longer exists', async () => {
+    const token = signStreamToken('acc-1', 't-1', 'ch-1', 'live');
+    prisma.iPTVAccount.findUnique.mockResolvedValue({ id: 'acc-1', tenantId: 't-1', status: 'active', maxConnections: 1, expiresAt: null });
+    prisma.externalChannel.findFirst.mockResolvedValue(null);
+    await expect(proxy.serveStream(token, 'm3u8', {} as Request, mockRes())).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('rejects VOD object-storage keys (no fake passthrough)', async () => {
+    const token = signStreamToken('acc-1', 't-1', 'vod-1', 'vod');
+    prisma.iPTVAccount.findUnique.mockResolvedValue({ id: 'acc-1', tenantId: 't-1', status: 'active', maxConnections: 1, expiresAt: null });
+    prisma.title.findFirst.mockResolvedValue({ id: 'vod-1', tenantId: 't-1', mediaAssets: [{ hlsManifestKey: 'assets/movie/master.m3u8', sourceKey: 'assets/movie.mp4' }] });
+    await expect(proxy.serveStream(token, 'mp4', {} as Request, mockRes())).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('rejects an invalid segment ticket', async () => {
+    const token = signStreamToken('acc-1', 't-1', 'ch-1', 'live');
+    prisma.iPTVAccount.findUnique.mockResolvedValue({ id: 'acc-1', tenantId: 't-1', status: 'active', maxConnections: 1, expiresAt: null });
+    prisma.externalChannel.findFirst.mockResolvedValue({ id: 'ch-1', tenantId: 't-1', sources: [{ server: { endpointEncrypted: new XtreamServersService(prisma, new XtreamHealthService()).encryptSecret('https://x/live.m3u8') } }] });
+    await expect(proxy.serveSegment(token, 'not-a-valid-enc', {} as Request, mockRes())).rejects.toMatchObject({ status: 403 });
+  });
+});
