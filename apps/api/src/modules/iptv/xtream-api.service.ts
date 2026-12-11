@@ -103,7 +103,9 @@ export class XtreamApiService {
   async handleGet(account: AuthenticatedAccount, query: Record<string, string>): Promise<{ status: number; location?: string; body?: unknown }> {
     const type = this.parseType(query.type);
     const output = this.parseOutput(query.output);
-    const streamId = query.id;
+    // Xtream clients use either `id` or `stream_id` for get.php — accept both
+    // for maximum player compatibility (TiviMate, IPTV Smarters, etc.).
+    const streamId = query.id ?? query.stream_id;
     if (!streamId) return { status: 400, body: { error: 'STREAM_ID_REQUIRED' } };
 
     // Verify the stream exists and the account can access it (tenant-scoped).

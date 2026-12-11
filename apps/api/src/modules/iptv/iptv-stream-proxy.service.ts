@@ -135,19 +135,19 @@ export class IptvStreamProxyService {
     const baseDir = baseKey.includes('/') ? baseKey.slice(0, baseKey.lastIndexOf('/') + 1) : '';
     return text.split(/\r?\n/).map(line => {
       const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) {
-        if (/^#EXT-X-(?:SESSION-)?(?:KEY|MAP):/i.test(trimmed) && /URI="/i.test(trimmed)) {
-          return trimmed.replace(/URI="([^"]+)"/gi, (_m, uri) => {
-            const resolved = uri.startsWith('/') ? uri.slice(1) : new URL(uri, `http://storage.local/${baseDir}`).pathname.slice(1);
-            const enc = this.vault.encryptSecret(JSON.stringify({ objectKey: `${baseDir}${resolved}`, depth: depth + 1 }));
-            return `URI="/iptv/segment/${token}/${encodeURIComponent(enc)}"`;
-          });
-        }
-        return line;
+      if (!trimmed) return line;
+      if (trimmed.startsWith('#')) {
+        // Rewrite ALL URI="..." inside any tag (KEY, MAP, MEDIA, I-FRAME, etc.)
+        return line.replace(/URI="([^"]+)"/gi, (_m, uri) => {
+          // new URL() resolves relative to baseDir, so the result already
+          // contains the full key — do NOT prepend baseDir again.
+          const resolved = uri.startsWith('/') ? uri.slice(1) : new URL(uri, `http://storage.local/${baseDir}`).pathname.slice(1);
+          const enc = this.vault.encryptSecret(JSON.stringify({ objectKey: resolved, depth: depth + 1 }));
+          return `URI="/iptv/segment/${token}/${encodeURIComponent(enc)}"`;
+        });
       }
       const resolved = trimmed.startsWith('/') ? trimmed.slice(1) : new URL(trimmed, `http://storage.local/${baseDir}`).pathname.slice(1);
-      const fullKey = `${baseDir}${resolved}`;
-      const enc = this.vault.encryptSecret(JSON.stringify({ objectKey: fullKey, depth: depth + 1 }));
+      const enc = this.vault.encryptSecret(JSON.stringify({ objectKey: resolved, depth: depth + 1 }));
       return `/iptv/segment/${token}/${encodeURIComponent(enc)}`;
     }).join('\n');
   }
