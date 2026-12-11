@@ -39,7 +39,7 @@ describe('IptvStreamProxyService (security envelope)', () => {
     const vault = new XtreamServersService(prisma, new XtreamHealthService());
     const accounts = new IptvAccountService(prisma);
     const api = new XtreamApiService(prisma, vault, accounts);
-    proxy = new IptvStreamProxyService(prisma, vault, accounts, api, mockHttpClient());
+    proxy = new IptvStreamProxyService(prisma, vault, accounts, api, mockHttpClient(), { streamObject: jest.fn(), downloadBounded: jest.fn() } as any);
   });
   afterAll(() => {
     delete process.env.IPTV_STREAM_TOKEN_SECRET;
@@ -68,11 +68,14 @@ describe('IptvStreamProxyService (security envelope)', () => {
     await expect(proxy.serveStream(token, 'm3u8', {} as Request, mockRes())).rejects.toMatchObject({ status: 404 });
   });
 
-  it('rejects VOD object-storage keys (no fake passthrough)', async () => {
+  it('serves VOD from object storage (streamObject called with key)', async () => {
     const token = signStreamToken('acc-1', 't-1', 'vod-1', 'vod');
     prisma.iPTVAccount.findUnique.mockResolvedValue({ id: 'acc-1', tenantId: 't-1', status: 'active', maxConnections: 1, expiresAt: null });
-    prisma.title.findFirst.mockResolvedValue({ id: 'vod-1', tenantId: 't-1', mediaAssets: [{ hlsManifestKey: 'assets/movie/master.m3u8', sourceKey: 'assets/movie.mp4' }] });
-    await expect(proxy.serveStream(token, 'mp4', {} as Request, mockRes())).rejects.toMatchObject({ status: 403 });
+    prisma.title.findFirst.mockResolvedValue({ id: 'vod-1', tenantId: 't-1', mediaAssets: [{ hlsManifestKey: null, sourceKey: 'assets/movie.mp4' }] });
+    const storageMock = { streamObject: jest.fn().mockResolvedValue({ status: 200, headers: { 'content-length': 1024, 'content-type': 'video/mp4' }, body: { pipe: jest.fn(), destroy: jest.fn() } }), downloadBounded: jest.fn() };
+    (proxy as any).storage = storageMock;
+    await proxy.serveStream(token, 'mp4', { headers: {} } as Request, mockRes());
+    expect(storageMock.streamObject).toHaveBeenCalledWith('assets/movie.mp4', undefined);
   });
 
   it('rejects an invalid segment ticket', async () => {

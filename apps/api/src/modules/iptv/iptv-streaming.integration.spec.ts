@@ -16,7 +16,7 @@
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as http from 'http';
-import type { Readable } from 'stream';
+import { Readable } from 'stream';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { INestApplication } from '@nestjs/common';
@@ -27,6 +27,7 @@ import { XtreamServersService } from '../admin/xtream-servers.service';
 import { XtreamHealthService } from '../admin/xtream-health.service';
 import { PROXY_HTTP_CLIENT, ProxyHttpClient, ProxyFetchResponse } from '../../common/proxy-http-client';
 import { signStreamToken } from './stream-token';
+import { IptvStreamProxyService } from './iptv-stream-proxy.service';
 
 // ─── Synthetic HLS fixtures (FFmpeg-free, no copyrighted content) ───────────
 function tsPacket(): Buffer { const b = Buffer.alloc(188); b[0] = 0x47; return b; }
@@ -314,5 +315,72 @@ describe('IPTV real streaming integration (local HLS server)', () => {
     const master = await request(app.getHttpServer()).get(`/iptv/stream/${token}.m3u8`);
     expect(master.text).not.toContain('127.0.0.1');
     expect(master.text).not.toContain(hls.baseUrl.replace(/^https?:\/\//, ''));
+  });
+
+  // ─── VOD object-storage streaming ───────────────────────────────────────
+  // VOD uses StorageService (S3/MinIO) instead of the HTTP client. We mock
+  // the storage service to return synthetic HLS content and verify the full
+  // VOD manifest → segment pipeline works through the proxy.
+  describe('VOD object-storage streaming', () => {
+    const vodManifestKey = 'hls/asset-1/master.m3u8';
+    const vodMaster = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=2500000,RESOLUTION=1280x720,CODECS="avc1.42c01e"\n720p/playlist.m3u8';
+    const vodMedia = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:6,Scene\nsegment_00000.ts\n#EXT-X-ENDLIST';
+    const vodSegmentBytes = Buffer.alloc(1880, 0xff); // synthetic TS segment
+
+    let vodToken: string;
+    let storageMock: any;
+
+    beforeEach(() => {
+      vodToken = signStreamToken(accountId, tenantId, 'title-1', 'vod');
+      storageMock = {
+        downloadBounded: jest.fn().mockImplementation(async (key: string) => {
+          if (key.endsWith('master.m3u8')) return Buffer.from(vodMaster);
+          if (key.endsWith('playlist.m3u8')) return Buffer.from(vodMedia);
+          throw new Error('NOT_FOUND');
+        }),
+        streamObject: jest.fn().mockImplementation(async (key: string) => {
+          if (key.endsWith('.ts')) {
+            return { status: 200, headers: { 'content-length': vodSegmentBytes.length, 'content-type': 'video/mp2t' }, body: Readable.from([vodSegmentBytes]) };
+          }
+          throw new Error('NOT_FOUND');
+        }),
+      };
+      // Override the storage service on the running app
+      const proxy = app.get(IptvStreamProxyService);
+      (proxy as any).storage = storageMock;
+      // VOD resolves via Title → mediaAssets → hlsManifestKey/sourceKey
+      db.title.findFirst.mockResolvedValue({ id: 'title-1', tenantId, mediaAssets: [{ hlsManifestKey: vodManifestKey, sourceKey: 'assets/movie.mp4' }] });
+    });
+
+    it('serves a rewritten VOD master playlist from object storage', async () => {
+      const res = await request(app.getHttpServer()).get(`/iptv/stream/${vodToken}.m3u8`);
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('#EXTM3U');
+      expect(res.text).toContain('/iptv/segment/');
+      // The variant URL should be rewritten, not the raw S3 key
+      expect(res.text).not.toContain('720p/playlist.m3u8');
+      expect(res.text).not.toContain('hls/asset-1');
+    });
+
+    it('follows the rewritten variant and serves VOD media playlist', async () => {
+      const master = await request(app.getHttpServer()).get(`/iptv/stream/${vodToken}.m3u8`);
+      const variantLine = master.text.split('\n').find(l => l.includes('/iptv/segment/'));
+      expect(variantLine).toBeDefined();
+      const variantRes = await request(app.getHttpServer()).get(variantLine!);
+      expect(variantRes.status).toBe(200);
+      expect(variantRes.text).toContain('#EXTINF:');
+      expect(variantRes.text).toContain('/iptv/segment/');
+    });
+
+    it('streams VOD segment bytes from object storage', async () => {
+      const master = await request(app.getHttpServer()).get(`/iptv/stream/${vodToken}.m3u8`);
+      const variantLine = master.text.split('\n').find(l => l.includes('/iptv/segment/'));
+      const variantRes = await request(app.getHttpServer()).get(variantLine!);
+      const segLine = variantRes.text.split('\n').find(l => l.includes('/iptv/segment/'));
+      expect(segLine).toBeDefined();
+      const segRes = await request(app.getHttpServer()).get(segLine!);
+      expect(segRes.status).toBe(200);
+      expect(segRes.body.length).toBe(1880);
+    });
   });
 });

@@ -29,12 +29,13 @@ import { verifyStreamToken, StreamType } from './stream-token';
 import { validateIptvHls } from './iptv-hls-policy';
 import { mediaReference } from '../admin/external-manifests';
 import { PROXY_HTTP_CLIENT, ProxyHttpClient, isManifestMime } from '../../common/proxy-http-client';
+import { StorageService } from '../../common/storage.service';
 
 const MAX_DEPTH = 4; // master(0) → variant(1) → media(2) → segment(3); allow one margin
 const MANIFEST_FETCH_TIMEOUT = 8000;
 const STREAM_FETCH_TIMEOUT = 30000;
 
-interface SegmentTicket { url: string; depth: number; }
+interface SegmentTicket { url?: string; objectKey?: string; depth: number; }
 type TokenPayload = { streamId: string; type: StreamType; tenantId: string; accountId: string };
 
 @Injectable()
@@ -45,6 +46,7 @@ export class IptvStreamProxyService {
     private readonly accounts: IptvAccountService,
     private readonly api: XtreamApiService,
     @Inject(PROXY_HTTP_CLIENT) private readonly http: ProxyHttpClient,
+    private readonly storage: StorageService,
   ) {}
 
   /** Serve a manifest or direct stream from a token (depth 0). */
@@ -56,6 +58,13 @@ export class IptvStreamProxyService {
 
     const upstream = await this.api.resolveUpstream(payload.tenantId, payload.streamId, payload.type);
     if (!upstream) throw new NotFoundException('STREAM_NOT_FOUND');
+
+    // VOD / series: serve from object storage (S3/MinIO) via the storage key.
+    if (upstream.kind === 'vod' && !/^https?:\/\//i.test(upstream.url)) {
+      return this.serveVodFromStorage(upstream.url, ext, token, payload, 0, req, res);
+    }
+
+    // Live: upstream is an HTTP(S) URL to the provider's HLS endpoint.
     if (!/^https?:\/\//i.test(upstream.url)) {
       throw new ForbiddenException('VOD_OBJECT_STORAGE_NOT_CONFIGURED');
     }
@@ -66,6 +75,81 @@ export class IptvStreamProxyService {
     }
     // Direct byte stream (.ts segment / .mp4) — stream with range forwarding.
     return this.proxyStream(url, req, res);
+  }
+
+  /**
+   * Serve a VOD HLS manifest or media segment from object storage.
+   * The objectKey is the S3 key (e.g. "hls/{assetId}/master.m3u8").
+   * For .m3u8 manifests: rewrite segment URIs through the proxy (same as live).
+   * For .ts/.mp4: stream bytes directly with Range support for seeking.
+   */
+  private async serveVodFromStorage(
+    objectKey: string, ext: string, token: string, payload: TokenPayload,
+    depth: number, req: Request, res: Response,
+  ): Promise<void> {
+    // Manifest: fetch, validate, rewrite segment URIs through the proxy.
+    if (ext === 'm3u8' || ext === 'm3u') {
+      let text: string;
+      try {
+        const buf = await this.storage.downloadBounded(objectKey, 2 * 1024 * 1024);
+        text = buf.toString('utf8');
+      } catch {
+        res.status(502).json({ error: 'UPSTREAM_MEDIA_UNAVAILABLE' });
+        return;
+      }
+      const base = new URL(`http://storage.local/${objectKey}`);
+      const parsed = validateIptvHls(text, base);
+      if (parsed.result !== 'reachable_and_hls_valid') {
+        res.status(422).json({ error: 'UNSUPPORTED_OR_PROTECTED_MANIFEST' });
+        return;
+      }
+      const rewritten = this.rewriteVodManifest(text, objectKey, token, depth);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.type('application/vnd.apple.mpegurl');
+      res.send(rewritten);
+      return;
+    }
+    // Media segment / direct file: stream bytes with Range support.
+    const range = req.headers.range as string | undefined;
+    try {
+      const result = await this.storage.streamObject(objectKey, range);
+      res.status(result.status);
+      for (const [k, v] of Object.entries(result.headers)) {
+        if (v !== undefined) res.setHeader(k, String(v));
+      }
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      pipeline(result.body, res).catch(() => res.end());
+      return;
+    } catch {
+      res.status(502).json({ error: 'UPSTREAM_MEDIA_UNAVAILABLE' });
+    }
+  }
+
+  /**
+   * Rewrite a VOD HLS manifest: segment/variant URIs become encrypted
+   * /iptv/segment/:token/:enc routes carrying the object-storage key + depth.
+   */
+  private rewriteVodManifest(text: string, baseKey: string, token: string, depth: number): string {
+    const baseDir = baseKey.includes('/') ? baseKey.slice(0, baseKey.lastIndexOf('/') + 1) : '';
+    return text.split(/\r?\n/).map(line => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) {
+        if (/^#EXT-X-(?:SESSION-)?(?:KEY|MAP):/i.test(trimmed) && /URI="/i.test(trimmed)) {
+          return trimmed.replace(/URI="([^"]+)"/gi, (_m, uri) => {
+            const resolved = uri.startsWith('/') ? uri.slice(1) : new URL(uri, `http://storage.local/${baseDir}`).pathname.slice(1);
+            const enc = this.vault.encryptSecret(JSON.stringify({ objectKey: `${baseDir}${resolved}`, depth: depth + 1 }));
+            return `URI="/iptv/segment/${token}/${encodeURIComponent(enc)}"`;
+          });
+        }
+        return line;
+      }
+      const resolved = trimmed.startsWith('/') ? trimmed.slice(1) : new URL(trimmed, `http://storage.local/${baseDir}`).pathname.slice(1);
+      const fullKey = `${baseDir}${resolved}`;
+      const enc = this.vault.encryptSecret(JSON.stringify({ objectKey: fullKey, depth: depth + 1 }));
+      return `/iptv/segment/${token}/${encodeURIComponent(enc)}`;
+    }).join('\n');
   }
 
   /** Serve a rewritten HLS manifest at a given depth. */
@@ -136,11 +220,54 @@ export class IptvStreamProxyService {
     let ticket: SegmentTicket;
     try {
       ticket = JSON.parse(this.vault.decryptSecret(enc));
-      if (!ticket.url || typeof ticket.url !== 'string' || !Number.isInteger(ticket.depth) || ticket.depth < 1 || ticket.depth > MAX_DEPTH) {
-        throw new Error();
-      }
+      if (!Number.isInteger(ticket.depth) || ticket.depth < 1 || ticket.depth > MAX_DEPTH) throw new Error();
+      if (!ticket.objectKey && (!ticket.url || typeof ticket.url !== 'string')) throw new Error();
     } catch {
       throw new ForbiddenException('INVALID_SEGMENT_TICKET');
+    }
+
+    // VOD segment: dispatch by extension — .m3u8 → manifest rewrite,
+    // .ts/.mp4/etc → byte stream from object storage.
+    if (ticket.objectKey) {
+      const key = ticket.objectKey;
+      if (key.endsWith('.m3u8') || key.endsWith('.m3u')) {
+        // Fetch manifest text, validate, rewrite segment URIs.
+        let text: string;
+        try {
+          const buf = await this.storage.downloadBounded(key, 2 * 1024 * 1024);
+          text = buf.toString('utf8');
+        } catch {
+          res.status(502).json({ error: 'UPSTREAM_MEDIA_UNAVAILABLE' });
+          return;
+        }
+        const base = new URL(`http://storage.local/${key}`);
+        const parsed = validateIptvHls(text, base);
+        if (parsed.result !== 'reachable_and_hls_valid') {
+          res.status(422).json({ error: 'UNSUPPORTED_OR_PROTECTED_MANIFEST' });
+          return;
+        }
+        const rewritten = this.rewriteVodManifest(text, key, token, ticket.depth);
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.type('application/vnd.apple.mpegurl');
+        res.send(rewritten);
+      } else {
+        // Media segment / direct file: stream bytes with Range support.
+        const range = typeof req.headers.range === 'string' ? req.headers.range : undefined;
+        try {
+          const result = await this.storage.streamObject(key, range);
+          res.status(result.status);
+          for (const [k, v] of Object.entries(result.headers)) {
+            if (v !== undefined) res.setHeader(k, String(v));
+          }
+          res.setHeader('Cache-Control', 'private, no-store');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          pipeline(result.body, res).catch(() => res.end());
+        } catch {
+          res.status(502).json({ error: 'UPSTREAM_MEDIA_UNAVAILABLE' });
+        }
+      }
+      return;
     }
 
     // Resolve the manifest base to enforce same-origin containment.
@@ -149,7 +276,7 @@ export class IptvStreamProxyService {
     const base = new URL(upstream.url);
     let segUrl: URL;
     try {
-      segUrl = mediaReference(ticket.url, base);
+      segUrl = mediaReference(ticket.url!, base);
     } catch {
       throw new ForbiddenException('INVALID_SEGMENT_URL');
     }
