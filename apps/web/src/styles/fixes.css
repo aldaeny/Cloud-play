@@ -12,12 +12,14 @@
  *    page (the JS timer's shorter fallback still wins when JS is alive).
  */
 
-/* 1 — reserve bottom space while the dock is mounted. */
+/* 1 — reserve bottom space while the dock is mounted. The dock is 90 px tall on
+   desktop and 116 px on a phone (safe area included), so a 48 px reservation
+   left the last rows and the footer's legal line underneath the pill. */
 body.cp-has-global-nav {
-  padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
 }
 body.cp-has-global-nav main {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
 }
 
 /* 2 — the intro skip is never trapped under the dock. */
@@ -36,4 +38,95 @@ body.cp-has-global-nav main {
 }
 .reference-intro {
   animation: cp-intro-failsafe 7s forwards;
+}
+
+
+/*
+ * 4. Collisions seen on the running site — overrides only, appended last.
+ * ------------------------------------------------------------------------ */
+
+/* 4.1 — the active dock capsule kept its full label while the other
+   destinations shrank to nothing, so the pill spilled past the bar's rounded
+   end. Every destination may now shrink, and the label cuts with an ellipsis
+   before it leaves the bar. */
+.cp-nav-btn { flex: 0 1 auto; }
+.cp-nav-btn.cp-nav-active { flex: 0 1 auto; max-width: 100%; }
+.cp-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 4.2 — on a phone the glass search shelf was pulled up over the hero card's
+   bottom edge and over the card's own "استكشف الكل" row. The card keeps its
+   full height and the shelf sits below it. */
+@media (max-width: 760px) {
+  .cp-hero {
+    margin-block-end: 0;
+    padding-block-end: 40px;
+  }
+}
+
+/* 4.3 — the sheet is a panel over the page, not a window through it: a 10%
+   white fill let posters and footer copy read straight through the menu. */
+.cp-sheet {
+  background-color: color-mix(in srgb, var(--cp-bg-raised) 92%, transparent);
+}
+:root[data-theme='light'] .cp-sheet {
+  background-color: color-mix(in srgb, #f7f9fc 94%, transparent);
+}
+.cp-sheet-scrim { background-color: color-mix(in srgb, #02040a 66%, transparent); }
+
+/* 4.4 — the sticky header was thin enough to show the footer's brand block
+   through itself while the page sat at the bottom. */
+.app-header { background: color-mix(in srgb, var(--cp-bg) 88%, transparent); }
+:root[data-theme='light'] .app-header { background: color-mix(in srgb, var(--cp-bg) 92%, transparent); }
+
+/* 4.5 — the about card's buttons hugged the far edge of the panel, hundreds of
+   pixels from the copy they belong to. They follow the copy instead. */
+@media (min-width: 761px) {
+  .cp-about__panel { justify-content: flex-start; }
+}
+
+/* 4.6 — an FTA card's min-content is its widest nowrap table row, so the card
+   grew wider than the phone and one column slid off the screen (which also
+   widened the whole page). The track and the card may shrink again. */
+.fta-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.fta-card,
+.fta-names,
+.fta-table-wrap { min-width: 0; }
+
+/* 4.7 — the footer's three groups must share one row on a phone; the third
+   group dropped under the other two and left half the footer empty. */
+@media (max-width: 760px) {
+  .cp-footer__nav { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 18px; }
+}
+
+
+/* 4.8 — in the light theme the section pages kept a black canvas while the ink
+   switched to the light theme's navy, so the film titles were navy on black.
+   The page canvas follows the theme in both directions. */
+.site,
+.site.theme-light,
+.site.theme-dark {
+  background-color: var(--cp-bg);
+}
+
+
+/* 4.9 — in the dark theme a leftover light-theme text token made secondary copy
+   (rail subtitles, footer page links, "عرض الكل") navy on the black canvas.
+   Secondary and tertiary ink are pinned to the dark tokens the theme declares. */
+:root[data-theme='dark'],
+:root[data-theme='black'] {
+  --cp-ink-2: rgba(233, 238, 249, 0.78) !important;
+  --cp-ink-3: rgba(233, 238, 249, 0.56) !important;
+}
+
+
+/* 4.10 — the footer's page links and legal line kept a hard-coded light-theme
+   navy, which is invisible on the dark canvas. They follow the page ink. */
+.site .cp-footer__nav a,
+.site .cp-footer__legal {
+  color: color-mix(in srgb, var(--cp-ink) 78%, transparent) !important;
 }
