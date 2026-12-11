@@ -39,6 +39,7 @@
     }
   },
   "dependencies": {
+    "@nestjs/platform-express": "^12.6.3",
     "@prisma/client": "^5.22.0"
   },
   "devDependencies": {
