@@ -5,14 +5,24 @@ import { IptvAccountService } from './iptv-account.service';
 import { XtreamServersService } from '../admin/xtream-servers.service';
 import { XtreamHealthService } from '../admin/xtream-health.service';
 import { signStreamToken } from './stream-token';
+import type { ProxyHttpClient } from '../../common/proxy-http-client';
 import type { Request, Response } from 'express';
 
 /**
- * Proxy auth/segment tests. The upstream fetch (pinnedProviderRequest) is
- * network-bound and intentionally not exercised here — these tests prove the
- * security envelope: invalid token, revoked account, missing stream, and
- * cross-origin segment denial all fail closed.
+ * Proxy security-envelope tests. The HTTP client is a mock that throws on
+ * fetch (so the proxy never reaches a real upstream) — these tests prove the
+ * security boundary: invalid token, revoked account, missing stream, object-key
+ * rejection, and invalid segment ticket all fail closed. Real upstream playback
+ * is proven by the live integration test (scripts/test-iptv-streaming.mjs).
  */
+function mockHttpClient(): ProxyHttpClient {
+  const fail: ProxyHttpClient = {
+    fetchManifest: jest.fn().mockRejectedValue(new Error('NO_UPSTREAM_IN_UNIT_TEST')),
+    fetchStream: jest.fn().mockRejectedValue(new Error('NO_UPSTREAM_IN_UNIT_TEST')),
+  };
+  return fail;
+}
+
 describe('IptvStreamProxyService (security envelope)', () => {
   const prisma: any = {
     iPTVAccount: { findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn() },
@@ -29,7 +39,7 @@ describe('IptvStreamProxyService (security envelope)', () => {
     const vault = new XtreamServersService(prisma, new XtreamHealthService());
     const accounts = new IptvAccountService(prisma);
     const api = new XtreamApiService(prisma, vault, accounts);
-    proxy = new IptvStreamProxyService(prisma, vault, accounts, api);
+    proxy = new IptvStreamProxyService(prisma, vault, accounts, api, mockHttpClient());
   });
   afterAll(() => {
     delete process.env.IPTV_STREAM_TOKEN_SECRET;
@@ -37,7 +47,7 @@ describe('IptvStreamProxyService (security envelope)', () => {
   });
 
   const mockRes = () => {
-    const res: any = { status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis(), send: jest.fn().mockReturnThis(), setHeader: jest.fn().mockReturnThis(), type: jest.fn().mockReturnThis() };
+    const res: any = { status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis(), send: jest.fn().mockReturnThis(), setHeader: jest.fn().mockReturnThis(), type: jest.fn().mockReturnThis(), end: jest.fn().mockReturnThis() };
     return res as unknown as Response;
   };
 

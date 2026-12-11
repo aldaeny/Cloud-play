@@ -146,8 +146,8 @@ try {
     const [row] = await client.$queryRaw`SELECT current_setting('server_version') AS version`;
     assert.match(row.version, /^17\./);
   });
-  await check('all 48 model delegates query migrated tables', async () => {
-    assert.equal(dmmf.datamodel.models.length, 48);
+  await check('all model delegates query migrated tables', async () => {
+    assert.equal(dmmf.datamodel.models.length, 57);
     for (const model of dmmf.datamodel.models) {
       const delegate = model.name[0].toLowerCase() + model.name.slice(1);
       assert.equal(await client[delegate].count(), 0, model.name);

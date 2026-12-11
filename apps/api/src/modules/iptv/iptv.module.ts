@@ -21,11 +21,13 @@ import { M3uSourceService } from './m3u-source.service';
 import { EpgService } from './epg.service';
 import { IptvSourceManagerService } from './iptv-source-manager.service';
 import { AdminModule } from '../admin/admin.module';
+import { PROXY_HTTP_CLIENT, PinnedProxyHttpClient } from '../../common/proxy-http-client';
 
 @Module({
   imports: [AdminModule],
   controllers: [XtreamApiController, IptvAdminController],
   providers: [
+    { provide: PROXY_HTTP_CLIENT, useClass: PinnedProxyHttpClient },
     IptvAccountService,
     XtreamApiService,
     IptvStreamProxyService,

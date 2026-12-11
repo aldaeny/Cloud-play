@@ -53,10 +53,15 @@ export class XtreamApiController {
     res.send(body);
   }
 
-  /** Secure stream proxy: /iptv/stream/:token.(m3u8|ts|mp4) */
+  /** Secure stream proxy: /iptv/stream/:token.(m3u8|ts|mp4)
+   * The token is `<base64url-body>.<base64url-signature>` — it contains ONE dot.
+   * Appending the extension (`.m3u8`) adds a second dot, so we split on the LAST
+   * dot only, not `split('.')` which would truncate the signature. */
   @Get('iptv/stream/:token')
   async stream(@Param('token') tokenWithExt: string, @Req() req: Request, @Res() res: Response) {
-    const [token, ext = 'm3u8'] = tokenWithExt.split('.');
+    const lastDot = tokenWithExt.lastIndexOf('.');
+    const token = lastDot > 0 ? tokenWithExt.slice(0, lastDot) : tokenWithExt;
+    const ext = lastDot > 0 ? tokenWithExt.slice(lastDot + 1) : 'm3u8';
     await this.proxy.serveStream(token, ext, req, res);
   }
 
