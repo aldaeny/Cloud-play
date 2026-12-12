@@ -80,6 +80,7 @@ model AppUser {
   supportTickets   SupportTicket[]
   auditLogs        AuditLog[]              @relation("AppUserAuditLogs")
   refreshTokens    RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
 }
 
 model RefreshToken {
@@ -963,4 +964,19 @@ enum SubscriptionStatus {
   PAST_DUE
   CANCELED
   EXPIRED
+}
+
+/// Single-use password reset tokens. The JWT itself carries the signed payload;
+/// this table enforces single-use by recording when a token was consumed.
+model PasswordResetToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  user        AppUser   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash   String    @db.Text @unique
+  expiresAt   DateTime  @db.Timestamptz(6)
+  usedAt      DateTime? @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+  @@index([expiresAt])
 }

@@ -1,7 +1,7 @@
 import { Controller, Post, Body, HttpStatus, Res, Req } from '@nestjs/common';
 import { Response, Request } from 'express';
 import { IdentityService } from './identity.service';
-import { RegisterDto, LoginDto, LoginPhoneDto } from './identity.dto';
+import { RegisterDto, LoginDto, LoginPhoneDto, PasswordResetRequestDto, PasswordResetConfirmDto } from './identity.dto';
 
 @Controller('auth')
 export class IdentityController {
@@ -50,6 +50,18 @@ export class IdentityController {
   @Post('revoke-all')
   async revokeAll(@Body('user_id') userId: string, @Res() res: Response) {
     const result = await this.identityService.revokeAllUserTokens(userId);
+    return res.status(HttpStatus.OK).json(result);
+  }
+
+  @Post('password/reset-request')
+  async requestPasswordReset(@Body() dto: PasswordResetRequestDto, @Res() res: Response) {
+    const result = await this.identityService.requestPasswordReset(dto);
+    return res.status(HttpStatus.OK).json(result);
+  }
+
+  @Post('password/reset-confirm')
+  async confirmPasswordReset(@Body() dto: PasswordResetConfirmDto, @Res() res: Response) {
+    const result = await this.identityService.confirmPasswordReset(dto);
     return res.status(HttpStatus.OK).json(result);
   }
 }
