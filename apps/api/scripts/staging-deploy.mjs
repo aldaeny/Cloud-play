@@ -188,6 +188,13 @@ async function main() {
     }));
 
     const expressInstance = app.getHttpAdapter().getInstance();
+    // Helmet security headers (mirrors main.ts — must be applied before
+    // all other middleware so every response gets hardened defaults).
+    const helmet = require('helmet');
+    expressInstance.use(helmet({
+      contentSecurityPolicy: false, // CSP is owned by the Next.js web app
+      crossOriginEmbedderPolicy: false, // media streaming requires cross-origin
+    }));
     expressInstance.use(cookieParser());
     // Preserve raw body for webhook signature verification (mirrors main.ts).
     expressInstance.use(express.json({ limit: '10mb', verify: (req, buf) => {
