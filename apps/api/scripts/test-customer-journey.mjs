@@ -192,7 +192,53 @@ check('Missing stream ID rejected', noIdRes.status === 400, `got ${noIdRes.statu
 const fakeRes = await fetch(`${WEB_URL}/api/backend/play?type=live&id=nonexistent-id&output=hls`);
 check('Non-existent stream returns error', fakeRes.status === 404 || fakeRes.status === 502, `got ${fakeRes.status}`);
 
-// ─── Summary ────────────────────────────────────────────────────────
+// ─── Journey 6: Viewing Progress Persistence ────────────────────────
+console.log('\n▶ Journey 6: Viewing Progress Persistence');
+
+// 6a. Update progress
+const progressRes = await fetchWithCookies(`${WEB_URL}/api/backend/progress`, {
+  method: 'PUT',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ titleId: '294ce17a-8ff6-4b7f-9835-36e9dbc3b1a5', positionSec: 250, durationSec: 3600 }),
+});
+const progressData = await progressRes.json();
+check('Progress update returns 200', progressRes.status === 200, `got ${progressRes.status}`);
+check('Progress position saved', progressData.positionSec === 250, JSON.stringify(progressData).slice(0, 100));
+
+// 6b. Get progress
+const getProgressRes = await fetchWithCookies(`${WEB_URL}/api/backend/progress`);
+const getProgressData = await getProgressRes.json();
+check('Progress retrieved', Array.isArray(getProgressData) && getProgressData.length > 0);
+if (Array.isArray(getProgressData) && getProgressData.length > 0) {
+  const found = getProgressData.find(p => p.titleId === '294ce17a-8ff6-4b7f-9835-36e9dbc3b1a5');
+  check('Progress position matches', found && found.positionSec === 250);
+}
+
+// 6c. Update again (upsert)
+const progress2Res = await fetchWithCookies(`${WEB_URL}/api/backend/progress`, {
+  method: 'PUT',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ titleId: '294ce17a-8ff6-4b7f-9835-36e9dbc3b1a5', positionSec: 500, durationSec: 3600, completed: true }),
+});
+const progress2Data = await progress2Res.json();
+check('Progress upsert works', progress2Res.status === 200 && progress2Data.positionSec === 500);
+
+// ─── Journey 7: Entitlement Enforcement ──────────────────────────────
+console.log('\n▶ Journey 7: Entitlement Enforcement');
+
+// 7a. Unauthorized access (no token) to progress
+const noAuthRes = await fetch(`${WEB_URL}/api/backend/progress`);
+check('Unauthenticated progress access rejected', noAuthRes.status === 401, `got ${noAuthRes.status}`);
+
+// 7b. Unauthorized access to admin sources
+const noAdminRes = await fetch(`${WEB_URL}/api/backend/admin/sources`);
+check('Unauthenticated admin access rejected', noAdminRes.status === 401, `got ${noAdminRes.status}`);
+
+// 7c. Customer cannot access admin endpoints
+const custAdminRes = await fetchWithCookies(`${WEB_URL}/api/backend/admin/sources`);
+check('Customer cannot access admin sources', custAdminRes.status === 401 || custAdminRes.status === 403, `got ${custAdminRes.status}`);
+
+// ─── Final Summary ──────────────────────────────────────────────────
 console.log('\n═══════════════════════════════════════════════════════════════');
 console.log(`  RESULTS: ${passCount} passed, ${failCount} failed`);
 console.log('═══════════════════════════════════════════════════════════════');
