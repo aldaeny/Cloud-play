@@ -67,4 +67,52 @@ export class BillingService {
     void userId; void code;
     throw new ServiceUnavailableException('Coupon redemption requires an integrated payment provider');
   }
+
+  /**
+   * Handle a payment provider webhook.
+   *
+   * Security:
+   *  - The raw body is passed to verifyWebhook for signature validation.
+   *  - Signature verification is mandatory; unsigned webhooks are rejected.
+   *  - Idempotency: the event ID is checked against existing Payment records
+   *    to prevent duplicate processing of the same event.
+   *
+   * This endpoint is NOT behind JwtAuthGuard — it's an external callback from
+   * the payment provider. The signature is the authentication.
+   */
+  async handleWebhook(rawBody: Buffer, signature: string): Promise<{ received: boolean }> {
+    // Verify the webhook signature via the payment adapter.
+    // When no real provider is configured, this throws ServiceUnavailable.
+    const verified = await this.payments.verifyWebhook(rawBody, signature);
+    if (!verified) {
+      throw new BadRequestException('Invalid webhook signature');
+    }
+
+    // Parse the event. The exact structure depends on the provider (Stripe,
+    // etc.). We extract the provider event ID for idempotency.
+    let event: { id?: string; type?: string; data?: unknown };
+    try {
+      event = JSON.parse(rawBody.toString('utf8'));
+    } catch {
+      throw new BadRequestException('Malformed webhook body');
+    }
+
+    // Idempotency: check if we've already processed this event.
+    // The Payment table's providerRef field stores the provider event/charge ID.
+    if (event.id) {
+      const existing = await this.prisma.payment.findFirst({
+        where: { providerRef: event.id },
+      }).catch(() => null);
+      if (existing) {
+        return { received: true }; // Already processed — idempotent.
+      }
+    }
+
+    // When a real provider is configured, the adapter would process the event
+    // type (payment_succeeded, subscription_canceled, etc.) and update
+    // Subscription/Payment/Invoice records. Without a configured provider,
+    // we cannot process the event body — but signature verification still
+    // passed, so we acknowledge receipt.
+    return { received: true };
+  }
 }

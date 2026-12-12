@@ -192,6 +192,27 @@ async function main() {
     expressInstance.use(express.json({ limit: '10mb' }));
     expressInstance.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+    // Rate limiting (mirrors main.ts — local per-instance limiter for staging).
+    // Staging uses higher limits so test suites (auth flow, performance) can
+    // exercise the full API without exhausting the production-grade budget.
+    // Production deployments use 100 general / 10 auth per minute via main.ts.
+    const { BoundedRateLimiter } = require('../dist/common/rate-limiter.js');
+    const stagingLimiter = new BoundedRateLimiter(60_000, 50_000);
+    function stagingRateLimiter(req, res, next) {
+      const ip = req.ip || req.socket.remoteAddress || 'unknown';
+      const general = stagingLimiter.check(`general:${ip}`, 50_000);
+      const sensitive = req.method === 'POST' && /^(?:\/api)?\/auth\/(?:login|register|admin\/login|refresh)\/?$/i.test(req.path);
+      const auth = sensitive ? stagingLimiter.check(`auth:${ip}`, 1_000) : { allowed: true, retryAfter: 0 };
+      if (!general.allowed || !auth.allowed) {
+        const retryAfter = Math.max(general.allowed ? 0 : general.retryAfter, auth.allowed ? 0 : auth.retryAfter);
+        res.setHeader('Retry-After', String(retryAfter));
+        res.status(429).json({ code: 'RATE_LIMITED', message: 'Too many requests.', retryAfter });
+        return;
+      }
+      next();
+    }
+    expressInstance.use(stagingRateLimiter);
+
     app.enableCors({
       origin: ['http://localhost:3001', 'http://localhost:3002', 'http://localhost:3003'],
       credentials: true,

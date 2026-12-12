@@ -37,7 +37,7 @@ export function sharedRateLimiter(store:PostgresRateLimiter){
    // Default Express trust proxy MUST stay false until a separate trusted-ingress
    // policy exists. Client XFF/country/claimed user never grants a new budget.
    const key=req.socket.remoteAddress||'unknown';
-   const sensitive=req.method==='POST'&&/^\/auth\/(?:login|register|admin\/login|refresh)\/?$/i.test(req.path);
+   const sensitive=req.method==='POST'&&/^(?:\/api)?\/auth\/(?:login|register|admin\/login|refresh)\/?$/i.test(req.path);
    const result=await store.check(key,sensitive);
    if(!result.allowed){res.setHeader('Retry-After',String(result.retryAfter));res.status(429).json({code:'RATE_LIMITED',retryAfter:result.retryAfter});return;}
    next();
