@@ -113,7 +113,11 @@ export class XtreamApiService {
     if (!exists) return { status: 404, body: { error: 'STREAM_NOT_FOUND' } };
 
     const token = signStreamToken(account.id, account.tenantId, streamId, type, output);
-    const ext = output === 'ts' ? 'ts' : type === 'vod' ? 'mp4' : 'm3u8';
+    // HLS output always serves a manifest (.m3u8) — for both live and VOD.
+    // TS output serves MPEG-TS (.ts). When no output is specified (defaults to
+    // 'hls'), VOD serves .m3u8 (the HLS manifest from object storage); only
+    // explicit non-HLS VOD requests get .mp4 for direct download.
+    const ext = output === 'ts' ? 'ts' : 'm3u8';
     return { status: 302, location: `/iptv/stream/${token}.${ext}` };
   }
 
@@ -292,7 +296,12 @@ export class XtreamApiService {
       });
       const src = channel?.sources[0];
       if (!src?.server?.endpointEncrypted) return null;
-      return { url: this.vault.decryptSecret(src.server.endpointEncrypted), kind: 'live' };
+      try {
+        return { url: this.vault.decryptSecret(src.server.endpointEncrypted), kind: 'live' };
+      } catch {
+        // Endpoint credential is malformed or undecryptable — cannot resolve upstream.
+        return null;
+      }
     }
     const title = await this.prisma.title.findFirst({
       where: { id: streamId, tenantId }, include: { mediaAssets: { take: 1, select: { hlsManifestKey: true, sourceKey: true } } },

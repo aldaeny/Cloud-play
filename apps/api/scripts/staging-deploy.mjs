@@ -196,6 +196,15 @@ async function main() {
       crossOriginEmbedderPolicy: false, // media streaming requires cross-origin
     }));
     expressInstance.use(cookieParser());
+    // Raw body parser for local file uploads (binary data, not JSON).
+    // Only applies to the local-upload path; other routes use JSON.
+    const rawUpload = express.raw({ type: '*/*', limit: '500mb' });
+    expressInstance.use((req, res, next) => {
+      if (req.path?.startsWith('/api/media/local-upload/')) {
+        return rawUpload(req, res, (err) => { if (err) return next(err); next(); });
+      }
+      next();
+    });
     // Preserve raw body for webhook signature verification (mirrors main.ts).
     expressInstance.use(express.json({ limit: '10mb', verify: (req, buf) => {
       if (Buffer.isBuffer(buf) && !req.rawBody) req.rawBody = buf;

@@ -484,7 +484,7 @@ export class BillingService {
     } else if (event.userId && event.planId) {
       // New subscription created via provider
       const user = await tx.appUser.findUnique({ where: { id: event.userId }, select: { id: true, tenantId: true } });
-      const plan = await tx.plan.findFirst({ where: { id: event.planId, active: true } });
+      const plan = await tx.plan.findFirst({ where: { id: event.planId, tenantId: user.tenantId, active: true } });
       if (!user || !plan) {
         throw new Error(`Cannot create subscription: user or plan not found`);
       }

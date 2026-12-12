@@ -57,6 +57,16 @@ async function bootstrap() {
 
   // Cookie parser
   app.use(cookieParser());
+  // Raw body parser for local file uploads (binary data, not JSON).
+  // Only applies to the local-upload path; other routes use JSON.
+  const expressLib = await import('express');
+  const rawUpload = expressLib.default.raw({ type: '*/*', limit: '500mb' });
+  app.use((req: any, res: any, next: any) => {
+    if (req.path?.startsWith('/api/media/local-upload/')) {
+      return rawUpload(req, res, (err?: any) => { if (err) return next(err); next(); });
+    }
+    next();
+  });
   // Preserve the raw request body for webhook signature verification.
   // Without this, JSON.parse → JSON.stringify round-trips can alter the byte
   // stream (key ordering, whitespace) and break HMAC signature checks.

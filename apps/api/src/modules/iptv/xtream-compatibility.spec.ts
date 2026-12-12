@@ -238,13 +238,13 @@ describe('Xtream API compatibility', () => {
       expect(res.headers.location).toContain('/iptv/stream/');
     });
 
-    it('redirects to a signed /iptv/stream/ URL for VOD (.mp4 ext)', async () => {
+    it('redirects to a signed /iptv/stream/ URL for VOD (.m3u8 ext for HLS output)', async () => {
       db.title.findFirst.mockResolvedValue({ id: 'vod-get-1', tenantId, kind: 'MOVIE' });
       const res = await request(app.getHttpServer())
         .get(`/get.php?username=${username}&password=${password}&type=vod&output=hls&id=vod-get-1`);
       expect(res.status).toBe(302);
       expect(res.headers.location).toContain('/iptv/stream/');
-      expect(res.headers.location).toContain('.mp4');
+      expect(res.headers.location).toContain('.m3u8');
     });
 
     it('redirects to a signed /iptv/stream/ URL for series', async () => {

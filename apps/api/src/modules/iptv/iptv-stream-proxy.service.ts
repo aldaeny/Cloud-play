@@ -68,7 +68,13 @@ export class IptvStreamProxyService {
     if (!/^https?:\/\//i.test(upstream.url)) {
       throw new ForbiddenException('VOD_OBJECT_STORAGE_NOT_CONFIGURED');
     }
-    const url = new URL(upstream.url);
+    let url: URL;
+    try {
+      url = new URL(upstream.url);
+    } catch {
+      res.status(502).json({ error: 'UPSTREAM_MEDIA_UNAVAILABLE' });
+      return;
+    }
 
     if (payload.type === 'live' && (ext === 'm3u8' || ext === 'm3u')) {
       return this.serveManifest(url, token, payload, 0, res);

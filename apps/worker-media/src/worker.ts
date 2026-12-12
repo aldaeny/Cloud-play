@@ -3,10 +3,14 @@ import { localMediaInput } from './local-media-input';
  * Media transcoding worker for Aether/Cloud Play
  *
  * Processes media assets through the transcoding pipeline:
- * 1. Download source video from MinIO/S3
+ * 1. Download source video from S3/MinIO or local filesystem
  * 2. FFmpeg transcode to HLS segments (multiple resolutions) + thumbnails
- * 3. Upload output to MinIO/S3
+ * 3. Upload output to S3/MinIO or local filesystem
  * 4. Update MediaAsset + TranscodeJob in database
+ *
+ * Supports two storage modes (controlled by STORAGE_MODE env var):
+ * - 's3' (default): Uses S3/MinIO via the AWS SDK
+ * - 'local': Uses the local filesystem (for development/testing without MinIO)
  */
 
 import { NestFactory } from '@nestjs/core';
@@ -16,8 +20,8 @@ import { PrismaService } from './prisma.service';
 import { Queue, Worker, WorkerOptions } from 'bullmq';
 import IORedis from 'ioredis';
 import { spawn, ChildProcess } from 'child_process';
-import { mkdirSync, createWriteStream, existsSync, rmSync, writeFileSync } from 'fs';
-import { join, relative } from 'path';
+import { mkdirSync, createWriteStream, existsSync, rmSync, writeFileSync, copyFileSync } from 'fs';
+import { join, relative, dirname, normalize, resolve as resolvePath } from 'path';
 import { createReadStream, readdirSync, statSync } from 'fs';
 import { pipeline } from 'stream/promises';
 import { Readable } from 'stream';
@@ -87,11 +91,25 @@ class MediaProcessor {
       mkdirSync(outputDir, { recursive: true });
 
       const sourcePath = join(outputDir, 'source.mp4');
-      const storage = this.storageClient();
-      const bucket = this.config.get<string>('STORAGE_BUCKET') || 'cloudplay-video';
-      const source = await storage.send(new GetObjectCommand({Bucket: bucket, Key: asset.sourceKey}));
-      if (!source.Body) throw new Error('Source object has no body');
-      await pipeline(source.Body as Readable, createWriteStream(sourcePath));
+      const useLocalStorage = this.config.get<string>('STORAGE_MODE') === 'local' ||
+        (!this.config.get<string>('STORAGE_ACCESS_KEY') || !this.config.get<string>('STORAGE_SECRET_KEY'));
+
+      if (useLocalStorage) {
+        // Local filesystem mode: copy source from local storage directory
+        const localDir = this.config.get<string>('STORAGE_LOCAL_DIR') || '/tmp/cloudplay-storage';
+        const fullPath = normalize(resolvePath(localDir, asset.sourceKey));
+        const base = resolvePath(localDir);
+        if (!fullPath.startsWith(base + '/') && fullPath !== base) throw new Error('PATH_TRAVERSAL_BLOCKED');
+        if (!existsSync(fullPath)) throw new Error(`Source object not found: ${asset.sourceKey}`);
+        copyFileSync(fullPath, sourcePath);
+      } else {
+        // S3 mode: download from S3/MinIO
+        const storage = this.storageClient();
+        const bucket = this.config.get<string>('STORAGE_BUCKET') || 'cloudplay-video';
+        const source = await storage.send(new GetObjectCommand({Bucket: bucket, Key: asset.sourceKey}));
+        if (!source.Body) throw new Error('Source object has no body');
+        await pipeline(source.Body as Readable, createWriteStream(sourcePath));
+      }
       const sourceSize = await this.probeDimensions(sourcePath);
 
       // Run FFmpeg transcode for multiple resolutions (Adaptive Bitrate).
@@ -177,11 +195,31 @@ class MediaProcessor {
       await this.generateThumbnails(sourcePath, join(outputDir, 'thumbnails'), outputDir);
 
       // Publish all outputs before marking the DB job complete.
-      for (const file of this.filesIn(outputDir)) {
-        if (file === sourcePath) continue;
-        const key = `hls/${asset.id}/${relative(outputDir, file).split('\\').join('/')}`;
-        const type = file.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : file.endsWith('.ts') ? 'video/mp2t' : 'image/jpeg';
-        await storage.send(new PutObjectCommand({Bucket: bucket, Key: key, Body: createReadStream(file), ContentType: type}));
+      // (useLocalStorage was determined above for the source download)
+
+      if (useLocalStorage) {
+        // Local filesystem mode: copy output files to local storage directory
+        const localDir = this.config.get<string>('STORAGE_LOCAL_DIR') || '/tmp/cloudplay-storage';
+        const base = resolvePath(localDir);
+        for (const file of this.filesIn(outputDir)) {
+          if (file === sourcePath) continue;
+          const relPath = relative(outputDir, file).split('\\').join('/');
+          const key = `hls/${asset.id}/${relPath}`;
+          const fullPath = normalize(resolvePath(localDir, key));
+          if (!fullPath.startsWith(base + '/')) throw new Error('PATH_TRAVERSAL_BLOCKED');
+          mkdirSync(dirname(fullPath), { recursive: true });
+          copyFileSync(file, fullPath);
+        }
+      } else {
+        // S3 mode: upload to S3/MinIO
+        const storage = this.storageClient();
+        const bucket = this.config.get<string>('STORAGE_BUCKET') || 'cloudplay-video';
+        for (const file of this.filesIn(outputDir)) {
+          if (file === sourcePath) continue;
+          const key = `hls/${asset.id}/${relative(outputDir, file).split('\\').join('/')}`;
+          const type = file.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : file.endsWith('.ts') ? 'video/mp2t' : 'image/jpeg';
+          await storage.send(new PutObjectCommand({Bucket: bucket, Key: key, Body: createReadStream(file), ContentType: type}));
+        }
       }
       // Update media asset with HLS manifest key
       const hlsManifestKey = `hls/${asset.id}/master.m3u8`;
