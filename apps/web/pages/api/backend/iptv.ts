@@ -20,12 +20,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
   }
 
-  const username = process.env.NEXT_PUBLIC_IPTV_USERNAME || (req.query.username as string) || 'staging';
-  const password = process.env.NEXT_PUBLIC_IPTV_PASSWORD || (req.query.password as string) || 'staging-viewer';
+  // Credentials are never accepted from the client — they come from server
+  // environment configuration only. The IPTV provider credentials are
+  // operator-configured, not user-supplied.
+  const username = process.env.NEXT_PUBLIC_IPTV_USERNAME || 'staging';
+  const password = process.env.NEXT_PUBLIC_IPTV_PASSWORD || 'staging-viewer';
   const action = req.query.action as string;
 
   if (!action) {
     return res.status(400).json({ error: 'ACTION_REQUIRED' });
+  }
+
+  // Validate action to prevent injection
+  const allowedActions = [
+    'get_live_categories', 'get_live_streams', 'get_vod_streams',
+    'get_vod_categories', 'get_series', 'get_series_categories',
+    'get_vod_info', 'get_series_info', 'get_short_epg', 'get_simple_data_table',
+  ];
+  if (!allowedActions.includes(action)) {
+    return res.status(400).json({ error: 'INVALID_ACTION' });
   }
 
   // Build the backend URL — player_api.php is at the server root (not /api)

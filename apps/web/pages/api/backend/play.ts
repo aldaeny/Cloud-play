@@ -21,14 +21,25 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
   }
 
-  const username = process.env.NEXT_PUBLIC_IPTV_USERNAME || (req.query.username as string) || 'staging';
-  const password = process.env.NEXT_PUBLIC_IPTV_PASSWORD || (req.query.password as string) || 'staging-viewer';
+  // Credentials are never accepted from the client — they come from server
+  // environment configuration only. The IPTV provider credentials are
+  // operator-configured, not user-supplied.
+  const username = process.env.NEXT_PUBLIC_IPTV_USERNAME || 'staging';
+  const password = process.env.NEXT_PUBLIC_IPTV_PASSWORD || 'staging-viewer';
   const type = (req.query.type as string) || 'live';
   const id = req.query.id as string;
   const output = (req.query.output as string) || 'hls';
 
   if (!id) {
     return res.status(400).json({ error: 'ID_REQUIRED' });
+  }
+
+  // Validate type and output to prevent injection
+  if (!['live', 'vod', 'series'].includes(type)) {
+    return res.status(400).json({ error: 'INVALID_TYPE' });
+  }
+  if (!['hls', 'ts', 'mp4'].includes(output)) {
+    return res.status(400).json({ error: 'INVALID_OUTPUT' });
   }
 
   const params = new URLSearchParams({ username, password, type, id, output });
