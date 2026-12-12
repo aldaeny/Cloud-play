@@ -32,6 +32,16 @@ export class IdentityService {
     return crypto.createHash('sha256').update(token).digest('hex');
   }
 
+  /** Validate that a string is a proper UUID v4; returns null otherwise.
+   *  The RefreshToken.deviceId column is a UUID FK to Device — clients send
+   *  arbitrary strings via the X-Device-Id header, so we must guard against
+   *  non-UUID values to avoid a Postgres "invalid input syntax for type uuid"
+   *  error (HTTP 500). Non-UUID device IDs are stored as NULL (nullable FK). */
+  private normalizeDeviceId(deviceId?: string): string | null {
+    if (!deviceId) return null;
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deviceId) ? deviceId : null;
+  }
+
   private async storeRefreshToken(userId: string, refreshToken: string, deviceId?: string) {
     const tokenHash = this.hashToken(refreshToken);
     const payload = await this.jwtService.verifyAsync(refreshToken, {
@@ -44,7 +54,7 @@ export class IdentityService {
       data: {
         userId,
         tokenHash,
-        deviceId,
+        deviceId: this.normalizeDeviceId(deviceId),
         expiresAt,
       },
     });
@@ -92,6 +102,7 @@ export class IdentityService {
       sub: user.id,
       tenantId: user.tenantId,
       profiles: user.profiles.map(p => p.id),
+      jti: crypto.randomUUID(),
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -149,6 +160,7 @@ export class IdentityService {
       sub: user.id,
       tenantId: user.tenantId,
       profiles: user.profiles.map(p => p.id),
+      jti: crypto.randomUUID(),
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -195,6 +207,7 @@ export class IdentityService {
       sub: user.id,
       tenantId: user.tenantId,
       profiles: user.profiles.map(p => p.id),
+      jti: crypto.randomUUID(),
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -258,6 +271,7 @@ export class IdentityService {
         sub: user.id,
         tenantId: user.tenantId,
         profiles: user.profiles.map(p => p.id),
+        jti: crypto.randomUUID(),
       };
 
       const newAccessToken = await this.jwtService.signAsync(newPayload, {

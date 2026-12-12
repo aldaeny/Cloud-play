@@ -142,6 +142,13 @@ async function main() {
     process.env.IPTV_STREAM_TOKEN_SECRET = 'staging-secret-that-is-32-chars-ok!';
     process.env.XTREAM_ENCRYPTION_KEY = 'a'.repeat(64);
     process.env.DEFAULT_TENANT_ID = tenant.id;
+    // JWT secrets for platform auth (register/login/refresh).
+    // Must be distinct, ≥32 chars. API_END_USER_AUTHORITY=legacy enables
+    // the built-in credential issuer (vs Supabase-managed auth).
+    process.env.JWT_ACCESS_SECRET = 'staging-jwt-access-secret-32-chars-ok!!';
+    process.env.JWT_REFRESH_SECRET = 'staging-jwt-refresh-secret-32chars-ok!';
+    process.env.ADMIN_JWT_SECRET = 'staging-admin-jwt-secret-32-chars-ok!!';
+    process.env.API_END_USER_AUTHORITY = 'legacy';
 
     // Boot the NestJS API using the testing module (allows provider override)
     console.log('[staging] Starting NestJS API...');
@@ -157,6 +164,57 @@ async function main() {
       .useValue(prisma)
       .compile();
     app = modRef.createNestApplication();
+
+    // ─── Apply production-equivalent bootstrap (mirrors main.ts) ──────────
+    // The Test module bypasses main.ts bootstrap, so we replicate it here to
+    // make the staging server truly representative of production.
+    const { ValidationPipe, RequestMethod } = require('@nestjs/common');
+    const cookieParser = require('cookie-parser');
+    const express = require('express');
+
+    app.setGlobalPrefix('api', {
+      exclude: [
+        { path: 'player_api.php', method: RequestMethod.ALL },
+        { path: 'get.php', method: RequestMethod.ALL },
+        { path: 'xmltv.php', method: RequestMethod.ALL },
+        { path: 'iptv/stream/(.*)', method: RequestMethod.ALL },
+        { path: 'iptv/segment/(.*)', method: RequestMethod.ALL },
+        { path: 'health', method: RequestMethod.ALL },
+      ],
+    });
+
+    app.useGlobalPipes(new ValidationPipe({
+      whitelist: true, transform: true, forbidNonWhitelisted: false,
+    }));
+
+    const expressInstance = app.getHttpAdapter().getInstance();
+    expressInstance.use(cookieParser());
+    expressInstance.use(express.json({ limit: '10mb' }));
+    expressInstance.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+    app.enableCors({
+      origin: ['http://localhost:3001', 'http://localhost:3002', 'http://localhost:3003'],
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    });
+
+    // Health check endpoint (mirrors main.ts)
+    expressInstance.get('/health', async (req, res) => {
+      try {
+        await prisma.$queryRaw`SELECT 1`;
+        res.status(200).json({
+          status: 'healthy', database: 'connected',
+          timestamp: new Date().toISOString(), uptime: Math.floor(process.uptime()),
+        });
+      } catch (err) {
+        res.status(503).json({
+          status: 'unhealthy', database: 'disconnected',
+          timestamp: new Date().toISOString(),
+        });
+      }
+    });
+
     await app.listen(3000, '0.0.0.0');
 
     const server = app.getHttpServer();
