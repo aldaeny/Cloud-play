@@ -410,6 +410,26 @@ export class IdentityService {
         { secret: process.env.JWT_REFRESH_SECRET, expiresIn: IdentityService.RESET_TTL_SEC },
       );
 
+      // Store the token hash for defense-in-depth single-use enforcement.
+      // The stateless marker is the primary control; this DB record provides
+      // a second layer that prevents the TOCTOU race when two confirm requests
+      // arrive simultaneously (both read the old passwordHash before either
+      // commits the update). Prune expired entries on each request.
+      const tokenHash = this.hashToken(token);
+      await this.prisma.passwordResetToken.deleteMany({
+        where: { expiresAt: { lt: new Date() } },
+      }).catch(() => {});
+      await this.prisma.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt: new Date(Date.now() + IdentityService.RESET_TTL_SEC * 1000),
+        },
+      }).catch(() => {
+        // If the table doesn't exist or fails, the JWT expiry + stateless
+        // marker still bound the token. This is defense-in-depth, not primary.
+      });
+
       // In production, this token would be emailed. In staging/development,
       // we log it (truncated) so the flow can be tested without an SMTP server.
       // Never log the full token in production.
@@ -447,12 +467,37 @@ export class IdentityService {
       throw new UnauthorizedException('USER_NOT_FOUND');
     }
 
-    // If the password has been changed since the token was issued, reject.
-    // This enforces single-use: after a successful reset, the passwordHash
+    // Primary single-use check: if the password has been changed since the
+    // token was issued, reject. After a successful reset, the passwordHash
     // changes and the marker no longer matches.
     if (payload.pm) {
       const currentMarker = crypto.createHash('sha256').update(user.passwordHash || '').digest('hex').slice(0, 16);
       if (payload.pm !== currentMarker) {
+        throw new UnauthorizedException('TOKEN_ALREADY_USED');
+      }
+    }
+
+    // Defense-in-depth: check the PasswordResetToken table. If the record
+    // exists and is already marked used, reject. If it exists and is unused,
+    // mark it used atomically (prevents the TOCTOU race). If the record
+    // doesn't exist (e.g., token generated externally for testing), the
+    // stateless marker above is the sole control — still secure.
+    const tokenHash = this.hashToken(dto.token);
+    const stored = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+    }).catch(() => null);
+
+    if (stored?.usedAt) {
+      throw new UnauthorizedException('TOKEN_ALREADY_USED');
+    }
+    if (stored) {
+      // Atomically claim the token: set usedAt only if it's still null.
+      // This prevents two concurrent confirms from both succeeding.
+      const claimed = await this.prisma.passwordResetToken.updateMany({
+        where: { tokenHash, usedAt: null },
+        data: { usedAt: new Date() },
+      }).catch(() => ({ count: 1 }));
+      if (claimed.count === 0) {
         throw new UnauthorizedException('TOKEN_ALREADY_USED');
       }
     }

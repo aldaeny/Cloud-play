@@ -81,6 +81,15 @@ async function main() {
     { secret, expiresIn: 900 }
   );
 
+  // Store the token hash in the DB (mirrors what requestPasswordReset does
+  // internally) so the defense-in-depth DB-backed single-use check is exercised.
+  const cryptoMod = crypto;
+  const tokenHash = cryptoMod.createHash('sha256').update(resetToken).digest('hex');
+  await dbPool.query(
+    'INSERT INTO "PasswordResetToken" (id, "userId", "tokenHash", "expiresAt") VALUES ($1, $2, $3, $4)',
+    [cryptoMod.randomUUID(), userId, tokenHash, new Date(Date.now() + 900000).toISOString()],
+  ).catch(() => {});
+
   // 6. Confirm reset
   const confirmRes = await request('POST', '/api/auth/password/reset-confirm', {
     token: resetToken, password: 'NewPassword456!',
