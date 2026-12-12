@@ -61,6 +61,7 @@ jobs:
           BASE_URL: http://127.0.0.1:3001
         run: |
           set -euo pipefail
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node -e "const{chromium}=require('playwright-core');console.log(chromium.executablePath())")"
           npm run start --workspace aether-web -- --hostname 0.0.0.0 > web-fixture.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
@@ -81,6 +82,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node -e "const{chromium}=require('playwright-core');console.log(chromium.executablePath())")"
           npm run start --workspace aether-admin -- --hostname 0.0.0.0 > admin-fixture.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
