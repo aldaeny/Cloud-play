@@ -380,7 +380,7 @@ class MediaProcessor {
 }
 
 @Module({ imports: [ConfigModule.forRoot({ isGlobal: true })], providers: [PrismaService] })
-class WorkerMediaModule implements OnModuleInit, OnModuleDestroy {
+export class WorkerMediaModule implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WorkerMediaModule.name);
   private worker: Worker | null = null;
   private ioRedis: IORedis | null = null;
@@ -463,4 +463,9 @@ async function bootstrap() {
   await app.listen(3004, '0.0.0.0');
 }
 
-bootstrap();
+// Only auto-bootstrap when run as the main module (node dist/worker.js).
+// When imported by the test/bootstrap harness, the module is initialized
+// explicitly with a overridden PrismaService.
+if (require.main === module) {
+  bootstrap();
+}

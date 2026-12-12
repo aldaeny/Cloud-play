@@ -159,10 +159,41 @@ async function main() {
     // Make the WASM PrismaClient look like a PrismaService by extending it
     // PrismaService extends PrismaClient, so the WASM client IS-A PrismaClient
     // and has all the same model delegates (findMany, create, etc.)
-    const modRef = await Test.createTestingModule({ imports: [AppModule] })
+    let modBuilder = Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
-      .useValue(prisma)
-      .compile();
+      .useValue(prisma);
+
+    // When IPTV_FIXTURE_MODE is enabled, override the proxy HTTP client with
+    // a local client that can fetch from loopback addresses. This is a staging-
+    // only DI seam — production uses PinnedProxyHttpClient with full SSRF
+    // protection. The fixture server URL is AES-256-GCM encrypted and stored
+    // in the database exactly like a real provider endpoint.
+    if (process.env.IPTV_FIXTURE_MODE === 'true') {
+      const { PROXY_HTTP_CLIENT } = require(path.join(api, 'dist/common/proxy-http-client.js'));
+      const { Readable } = require('stream');
+      const localProxyClient = {
+        async fetchManifest(url, signal) {
+          const res = await fetch(url.href, { signal, redirect: 'manual' });
+          const text = () => res.text();
+          const stream = () => Readable.fromWeb(res.body);
+          const destroy = () => res.body?.cancel().catch(() => {});
+          return { status: res.status, headers: { 'content-type': res.headers.get('content-type') || '' }, text, stream, destroy };
+        },
+        async fetchStream(url, headers, signal) {
+          const reqHeaders = {};
+          if (headers.range) reqHeaders['Range'] = headers.range;
+          const res = await fetch(url.href, { signal, headers: reqHeaders, redirect: 'manual' });
+          const text = async () => { const chunks = []; const nodeStream = Readable.fromWeb(res.body); for await (const c of nodeStream) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)); return Buffer.concat(chunks).toString('utf8'); };
+          const stream = () => Readable.fromWeb(res.body);
+          const destroy = () => res.body?.cancel().catch(() => {});
+          return { status: res.status, headers: { 'content-type': res.headers.get('content-type') || '', 'content-length': res.headers.get('content-length') || undefined, 'content-range': res.headers.get('content-range') || undefined }, text, stream, destroy };
+        },
+      };
+      modBuilder = modBuilder.overrideProvider(PROXY_HTTP_CLIENT).useValue(localProxyClient);
+      console.log('[staging] IPTV fixture mode ENABLED — proxy HTTP client overridden for local fixture testing');
+    }
+
+    const modRef = await modBuilder.compile();
     app = modRef.createNestApplication();
 
     // ─── Apply production-equivalent bootstrap (mirrors main.ts) ──────────
