@@ -195,11 +195,24 @@ check('Non-existent stream returns error', fakeRes.status === 404 || fakeRes.sta
 // ─── Journey 6: Viewing Progress Persistence ────────────────────────
 console.log('\n▶ Journey 6: Viewing Progress Persistence');
 
+// Get a VOD title ID dynamically (the database is recreated on each staging restart)
+const progressVodRes = await fetchWithCookies(`${WEB_URL}/api/backend/iptv?action=get_vod_streams`);
+const progressVodData = await progressVodRes.json();
+const titleId = Array.isArray(progressVodData) && progressVodData.length > 0 ? progressVodData[0].stream_id : null;
+check('VOD title available for progress test', !!titleId, 'no VOD titles in backend');
+
+if (!titleId) {
+  console.log('\n═══════════════════════════════════════════════════════════════');
+  console.log(`  RESULTS: ${passCount} passed, ${failCount} failed`);
+  console.log('═══════════════════════════════════════════════════════════════');
+  if (failCount > 0) process.exit(1);
+}
+
 // 6a. Update progress
 const progressRes = await fetchWithCookies(`${WEB_URL}/api/backend/progress`, {
   method: 'PUT',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ titleId: '294ce17a-8ff6-4b7f-9835-36e9dbc3b1a5', positionSec: 250, durationSec: 3600 }),
+  body: JSON.stringify({ titleId, positionSec: 250, durationSec: 3600 }),
 });
 const progressData = await progressRes.json();
 check('Progress update returns 200', progressRes.status === 200, `got ${progressRes.status}`);
@@ -210,7 +223,7 @@ const getProgressRes = await fetchWithCookies(`${WEB_URL}/api/backend/progress`)
 const getProgressData = await getProgressRes.json();
 check('Progress retrieved', Array.isArray(getProgressData) && getProgressData.length > 0);
 if (Array.isArray(getProgressData) && getProgressData.length > 0) {
-  const found = getProgressData.find(p => p.titleId === '294ce17a-8ff6-4b7f-9835-36e9dbc3b1a5');
+  const found = getProgressData.find(p => p.titleId === titleId);
   check('Progress position matches', found && found.positionSec === 250);
 }
 
@@ -218,7 +231,7 @@ if (Array.isArray(getProgressData) && getProgressData.length > 0) {
 const progress2Res = await fetchWithCookies(`${WEB_URL}/api/backend/progress`, {
   method: 'PUT',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ titleId: '294ce17a-8ff6-4b7f-9835-36e9dbc3b1a5', positionSec: 500, durationSec: 3600, completed: true }),
+  body: JSON.stringify({ titleId, positionSec: 500, durationSec: 3600, completed: true }),
 });
 const progress2Data = await progress2Res.json();
 check('Progress upsert works', progress2Res.status === 200 && progress2Data.positionSec === 500);
