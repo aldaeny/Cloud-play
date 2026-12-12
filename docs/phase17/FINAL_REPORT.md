@@ -67,7 +67,8 @@ Our branch is a **strict superset** of main:
 | Commit | Status | Root Cause |
 |--------|--------|------------|
 | `e09d066` | ❌ ERROR | ERESOLVE: `@nestjs/platform-express@^12` vs `@nestjs/common@^11` |
-| `d8082f5` | Pending | Fix pushed — `npm ci` succeeds locally; build may still fail on Next.js 16 issue |
+| `d8082f5` | ❌ ERROR | Install passes (ERESOLVE fixed); Next.js build fails: `Invariant: page wasn't built` |
+| `78b5d9f` | ⏳ BUILDING | Same code as d8082f5 + docs only; expected same build result |
 
 **Fix applied:** Removed `@nestjs/platform-express`, `puppeteer-core`, `nss` from root `package.json`. Moved `@sparticuz/chromium`, `@types/cookie` to `apps/web` devDependencies.
 

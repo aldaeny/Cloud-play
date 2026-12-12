@@ -142,12 +142,52 @@ All target production, preview, and development environments.
 
 ## Post-Fix Deployment Status
 
-The fix commit `d8082f5` was pushed. Vercel will automatically trigger a new deployment. The build should now succeed because:
-1. The ERESOLVE conflict is resolved
-2. `npm ci --no-audit --no-fund` exits 0 locally
-3. The lockfile is consistent with package.json
+### Commit `d8082f5` (ERESOLVE fix) — Install PASSES, Build FAILS
 
-**However:** The Next.js 16 production build issue may still prevent a fully successful deployment. The install step will pass, but the build step (`npm run build`) may fail with the "page wasn't built" error. This needs to be verified when the Vercel deployment completes.
+**Vercel deployment ID:** `dpl_Fr9mTb86by8kBKKGv3X6hJnyjN5w`
+**readyState:** ERROR
+**errorCode:** `nextjs_docs`
+
+**Stage 1 — Install (npm ci):** ✅ SUCCESS
+```
+added 1196 packages in 37s
+```
+The ERESOLVE fix worked. `npm ci --no-audit --no-fund` succeeds without `--legacy-peer-deps`.
+
+**Stage 2 — Build (npm run build → next build):** ❌ FAILED
+```
+Invariant: page wasn't built
+npm error Lifecycle script `build` failed with error:
+npm error code 1
+npm error path /vercel/build/apps/web
+npm error command sh -c next build
+Error: [BUILD_UTILS_SPAWN_1] Command "npm run build" exited with 1
+```
+
+This is the pre-existing Next.js 16 "Invariant: page wasn't built" error. The install step now passes, but the Next.js production build still fails. This is the same error documented in Phase 16.
+
+**Note:** Main branch (`341f140`) deployed successfully with `bundler: "turbopack"`. Our branch's additional files (239 unique, 34 modified) may include page components or imports that trigger this Next.js internal error.
+
+### Commit `78b5d9f` (Phase 17 reports) — BUILDING
+
+**Vercel deployment ID:** `dpl_9M4kfJTjhmto9eMLXztRvL2A7s1D`
+**readyState:** BUILDING (in progress at time of report)
+
+This deployment includes the same code as `d8082f5` plus the Phase 17 report files (docs only). The build result is expected to be the same — install passes, Next.js build fails.
+
+### Comparison with Main
+
+| Commit | Install | Build | State |
+|--------|---------|-------|-------|
+| `341f140` (main) | ✅ | ✅ | READY (production) |
+| `3cc4b66` (parallel dev) | ✅ | ✅ | READY (staged) |
+| `e09d066` (merge) | ❌ ERESOLVE | — | ERROR |
+| `d8082f5` (ERESOLVE fix) | ✅ | ❌ Next.js | ERROR |
+| `78b5d9f` (reports) | ✅ | Building... | PENDING |
+
+**Key finding:** The parallel development branch (`3cc4b66`) deployed successfully. The ERESOLVE conflict was introduced when we merged that branch's root `package.json` dependencies. After fixing the ERESOLVE, the remaining build failure is the Next.js 16 issue, which is pre-existing in our branch (not present in main or the parallel dev branch).
+
+This suggests the Next.js build issue was introduced by our Phase 15/16 work — likely a page component or import that breaks Next.js 16's build process. This needs investigation in a future phase.
 
 ## Recommendation
 
