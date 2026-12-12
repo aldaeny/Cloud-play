@@ -111,6 +111,7 @@ const importRoute = req('./pages/api/playlist/import.js').default;
 const streamRoute = req('./pages/api/playlist/stream.js').default;
 
 process.env.PLAYLIST_PROXY_SECRET = SECRET;
+process.env.FREE_ACCESS = 'false';
 
 // Resolve every hostname to a public address unless a test overrides it.
 const dns = req('node:dns/promises');
