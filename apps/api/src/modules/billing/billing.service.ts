@@ -98,7 +98,11 @@ export class BillingService {
     }
 
     // Idempotency: check if we've already processed this event.
-    // The Payment table's providerRef field stores the provider event/charge ID.
+    // The Payment table's providerRef field has a unique constraint, so
+    // concurrent duplicate delivery cannot create duplicate records — the
+    // second insert fails with a unique constraint violation. The findFirst
+    // here is a fast-path check to avoid the exception; the unique constraint
+    // is the ultimate guarantee.
     if (event.id) {
       const existing = await this.prisma.payment.findFirst({
         where: { providerRef: event.id },
@@ -110,9 +114,11 @@ export class BillingService {
 
     // When a real provider is configured, the adapter would process the event
     // type (payment_succeeded, subscription_canceled, etc.) and update
-    // Subscription/Payment/Invoice records. Without a configured provider,
-    // we cannot process the event body — but signature verification still
-    // passed, so we acknowledge receipt.
+    // Subscription/Payment/Invoice records atomically inside a transaction.
+    // The unique constraint on Payment.providerRef prevents duplicate processing
+    // even under concurrent delivery. Without a configured provider, we cannot
+    // process the event body — but signature verification still passed, so we
+    // acknowledge receipt.
     return { received: true };
   }
 }

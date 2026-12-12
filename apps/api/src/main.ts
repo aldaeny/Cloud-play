@@ -12,6 +12,7 @@ import {PostgresRateLimiter,sharedRateLimiter} from './common/shared-rate-limite
 import { rateLimiter } from './common/rate-limiter';
 import { validateProductionConfig } from './common/production-config';
 import { RequestMethod } from '@nestjs/common';
+import helmet from 'helmet';
 
 // Load .env file explicitly for production builds (from apps/api/.env)
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
@@ -19,6 +20,16 @@ dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 async function bootstrap() {
   validateProductionConfig(process.env);
   const app = await NestFactory.create(AppModule);
+
+  // HTTP security headers (Helmet). Applied before all other middleware so
+  // every response — including the IPTV consumer endpoints that sit at the
+  // server root — gets X-Content-Type-Options, HSTS (production), and other
+  // hardened defaults. The Next.js web app already sets a comprehensive CSP
+  // via its own headers(); Helmet's CSP is disabled here to avoid conflicts.
+  app.use(helmet({
+    contentSecurityPolicy: false, // CSP is owned by the Next.js app
+    crossOriginEmbedderPolicy: false, // media streaming requires cross-origin
+  }));
 
   // Global API prefix. Xtream/IPTV consumer endpoints (player_api.php, get.php,
   // xmltv.php, /iptv/stream, /iptv/segment) sit at the server root so IPTV
