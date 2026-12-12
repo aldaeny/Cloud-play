@@ -62,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node -e "const{chromium}=require('playwright-core');console.log(chromium.executablePath())")"
-          npm run start --workspace aether-web -- --hostname 0.0.0.0 > web-fixture.log 2>&1 &
+          npm run start --workspace aether-web -- --hostname 0.0.0.0 --port 3001 > web-fixture.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           for n in {1..30}; do
@@ -75,13 +75,15 @@ jobs:
           npm run test:layout --workspace aether-web
           npm run test:search:browser --workspace aether-web
           npm run test:popup --workspace aether-web
+          npm run test:design --workspace aether-web
+          npm run test:brand --workspace aether-web
           node apps/web/tests/white-label-browser.mjs
       - name: Actual Admin browser provider and sync states (API fixtures)
         shell: bash
         run: |
           set -euo pipefail
           export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node -e "const{chromium}=require('playwright-core');console.log(chromium.executablePath())")"
-          npm run start --workspace aether-admin -- --hostname 0.0.0.0 > admin-fixture.log 2>&1 &
+          npm run start --workspace aether-admin -- --hostname 0.0.0.0 --port 3002 > admin-fixture.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           for n in {1..30}; do
