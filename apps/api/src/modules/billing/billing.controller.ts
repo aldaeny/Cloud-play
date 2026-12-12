@@ -29,8 +29,13 @@ export class BillingController {
   @HttpCode(HttpStatus.OK)
   async webhook(
     @Req() req: Request & { rawBody?: Buffer },
-    @Headers('stripe-signature') signature: string,
+    @Headers('stripe-signature') stripeSig: string,
+    @Headers('x-signature') xSig: string,
   ) {
+    // Accept signature from either stripe-signature (Stripe) or x-signature
+    // (generic provider) header. This allows multi-provider support without
+    // hardcoding a single provider's header name.
+    const signature = stripeSig || xSig;
     if (!signature) throw new BadRequestException('Missing signature header');
     // Use the preserved raw body for signature verification. This is critical:
     // the signature is computed over the exact bytes the provider sent, not a

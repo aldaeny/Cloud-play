@@ -194,10 +194,11 @@ async function main() {
   // ── 13. Webhook Replay Prevention ──────────────────────────────
   console.log('\n── Webhook Security ──\n');
 
-  const webhookNoSig = await request('POST', '/api/billing/webhook', { event: 'test' });
+  const webhookEvent = { id: `evt_sec_${Date.now()}`, type: 'payment.succeeded', data: {} };
+  const webhookNoSig = await request('POST', '/api/billing/webhook', webhookEvent);
   check('13a. Webhook without signature rejected (400)', webhookNoSig.status === 400, `(status=${webhookNoSig.status})`);
 
-  const webhookFakeSig = await request('POST', '/api/billing/webhook', { event: 'test' }, { 'stripe-signature': 'fake' });
+  const webhookFakeSig = await request('POST', '/api/billing/webhook', webhookEvent, { 'stripe-signature': 'fake' });
   check('13b. Webhook with fake signature rejected (503)', webhookFakeSig.status === 503, `(status=${webhookFakeSig.status})`);
 
   // ── 14. Rate Limit Bypass ──────────────────────────────────────

@@ -60,12 +60,17 @@ async function main() {
   // ── Webhook Security Tests ─────────────────────────────────────
   console.log('── Webhook Security ──\n');
 
+  // Webhook payloads must include an event ID for idempotency tracking.
+  // A proper provider event has: id, type, data.
+  const validEventShape = { id: `evt_p8_${Date.now()}`, type: 'payment.succeeded', data: {} };
+
   // 1. Missing signature rejected
-  const noSig = await request('POST', '/api/billing/webhook', { event: 'test' });
+  const noSig = await request('POST', '/api/billing/webhook', validEventShape);
   check('1. Missing signature rejected (400)', noSig.status === 400, `(status=${noSig.status})`);
 
-  // 2. Invalid signature rejected (fake signature)
-  const fakeSig = await request('POST', '/api/billing/webhook', { event: 'test' }, { 'stripe-signature': 't=123,v1=fake' });
+  // 2. Invalid signature rejected (fake signature) — with proper event ID,
+  // the pipeline persists the event, then verifyWebhook throws 503 (no provider)
+  const fakeSig = await request('POST', '/api/billing/webhook', validEventShape, { 'stripe-signature': 't=123,v1=fake' });
   check('2. Fake signature → fail-closed (503)', fakeSig.status === 503, `(status=${fakeSig.status})`);
 
   // 3. Malformed body with signature — Express json parser rejects before controller

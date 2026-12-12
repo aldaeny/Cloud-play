@@ -452,6 +452,27 @@ model Payment {
   invoice     Invoice  @relation(fields: [invoiceId], references: [id])
 }
 
+/// Tracks webhook event processing lifecycle for idempotency and audit.
+/// Each provider event is persisted with its providerEventId as the unique
+/// idempotency key. The state machine is:
+///   RECEIVED → PROCESSING → PROCESSED
+///                      ↘ FAILED / RETRY_PENDING
+model WebhookEvent {
+  id              String    @id @default(uuid()) @db.Uuid
+  providerEventId String    @unique @db.Text
+  provider        String    @db.Text
+  eventType       String    @db.Text
+  status          String    @default("RECEIVED") @db.Text
+  rawPayload      String    @db.Text
+  signature       String?   @db.Text
+  processedAt     DateTime? @db.Timestamptz(6)
+  errorMessage    String?   @db.Text
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([status])
+  @@index([createdAt])
+}
+
 model Coupon {
   id          String             @id @default(uuid()) @db.Uuid
   tenantId    String             @db.Uuid
