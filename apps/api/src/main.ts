@@ -26,9 +26,14 @@ async function bootstrap() {
   // server root — gets X-Content-Type-Options, HSTS (production), and other
   // hardened defaults. The Next.js web app already sets a comprehensive CSP
   // via its own headers(); Helmet's CSP is disabled here to avoid conflicts.
+  // CORP is set to cross-origin because the API serves HLS manifests and
+  // segments directly to the browser (the Next.js web app runs on a different
+  // port). CORS remains the primary access control — only configured origins
+  // can read responses. The stream proxy also sets this header explicitly.
   app.use(helmet({
     contentSecurityPolicy: false, // CSP is owned by the Next.js app
     crossOriginEmbedderPolicy: false, // media streaming requires cross-origin
+    crossOriginResourcePolicy: { policy: 'cross-origin' }, // HLS streaming requires cross-origin resource access
   }));
 
   // Global API prefix. Xtream/IPTV consumer endpoints (player_api.php, get.php,

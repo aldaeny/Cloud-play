@@ -25,13 +25,16 @@
 
 /** @param {boolean} isProduction */
 function contentSecurityPolicy(isProduction) {
+  // In development, the API and stream proxy run on localhost over HTTP.
+  // In production, streams are served over HTTPS from the configured domain.
+  const mediaAndConnectExtra = isProduction ? '' : ' http://localhost:* http://127.0.0.1:*';
   const directives = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' https://www.gstatic.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' https: data: blob:",
-    "media-src 'self' https: blob:",
-    "connect-src 'self' https:",
+    `media-src 'self' https: blob:${mediaAndConnectExtra}`,
+    `connect-src 'self' https:${mediaAndConnectExtra}`,
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",

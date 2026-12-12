@@ -225,6 +225,7 @@ async function main() {
     expressInstance.use(helmet({
       contentSecurityPolicy: false, // CSP is owned by the Next.js web app
       crossOriginEmbedderPolicy: false, // media streaming requires cross-origin
+      crossOriginResourcePolicy: { policy: 'cross-origin' }, // HLS streaming requires cross-origin resource access
     }));
     expressInstance.use(cookieParser());
     // Raw body parser for local file uploads (binary data, not JSON).

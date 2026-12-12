@@ -112,6 +112,7 @@ export class IptvStreamProxyService {
       const rewritten = this.rewriteVodManifest(text, objectKey, token, depth);
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.type('application/vnd.apple.mpegurl');
       res.send(rewritten);
       return;
@@ -126,6 +127,7 @@ export class IptvStreamProxyService {
       }
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       pipeline(result.body, res).catch(() => res.end());
       return;
     } catch {
@@ -194,6 +196,7 @@ export class IptvStreamProxyService {
     }
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.type('application/vnd.apple.mpegurl');
     res.send(rewritten);
   }
@@ -255,6 +258,7 @@ export class IptvStreamProxyService {
         const rewritten = this.rewriteVodManifest(text, key, token, ticket.depth);
         res.setHeader('Cache-Control', 'private, no-store');
         res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
         res.type('application/vnd.apple.mpegurl');
         res.send(rewritten);
       } else {
@@ -268,6 +272,7 @@ export class IptvStreamProxyService {
           }
           res.setHeader('Cache-Control', 'private, no-store');
           res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
           pipeline(result.body, res).catch(() => res.end());
         } catch {
           res.status(502).json({ error: 'UPSTREAM_MEDIA_UNAVAILABLE' });
@@ -319,6 +324,7 @@ export class IptvStreamProxyService {
       const rewritten = this.rewriteManifest(text, segUrl, token, ticket.depth);
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.type('application/vnd.apple.mpegurl');
       res.send(rewritten);
       return;
@@ -326,6 +332,7 @@ export class IptvStreamProxyService {
     // Media bytes — pipe through with range headers.
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Accept-Ranges', 'bytes');
     res.type(mime);
     const cr = response.headers['content-range'];
@@ -365,6 +372,7 @@ export class IptvStreamProxyService {
     const mime = String(response.headers['content-type'] || 'application/octet-stream').split(';')[0].toLowerCase();
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Accept-Ranges', 'bytes');
     res.type(mime);
     const cr = response.headers['content-range'];
