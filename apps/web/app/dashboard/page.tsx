@@ -55,8 +55,6 @@ export default function DashboardPage() {
   // Fetch channels, categories, and VOD from the backend API
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setFailed(false);
     Promise.all([
       fetch('/api/backend/iptv?action=get_live_categories', { signal: controller.signal }).then(r => r.json()),
       fetch('/api/backend/iptv?action=get_live_streams', { signal: controller.signal }).then(r => r.json()),
@@ -160,7 +158,7 @@ export default function DashboardPage() {
         <div className="dashboard-error" role="alert">
           <h2>{ar ? 'تعذر تحميل المحتوى' : 'Could not load content'}</h2>
           <p>{ar ? 'تحقق من اتصال الخادم.' : 'Check server connection.'}</p>
-          <button type="button" className="dashboard-button primary" onClick={() => setAttempt(a => a + 1)}>
+          <button type="button" className="dashboard-button primary" onClick={() => { setLoading(true); setFailed(false); setAttempt(a => a + 1); }}>
             <RotateCcw size={17} />
             {ar ? 'إعادة المحاولة' : 'Try again'}
           </button>

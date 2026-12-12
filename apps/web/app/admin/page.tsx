@@ -61,7 +61,10 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    if (authed) loadSources();
+    if (!authed) return;
+    let cancelled = false;
+    queueMicrotask(() => { if (!cancelled) loadSources(); });
+    return () => { cancelled = true; };
   }, [authed, loadSources]);
 
   const adminLogin = useCallback(async (e: React.FormEvent) => {

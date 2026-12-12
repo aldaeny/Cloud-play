@@ -1,5 +1,5 @@
 import { StorageService } from './storage.service';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync, statSync } from 'fs';
+import { mkdtempSync, existsSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 

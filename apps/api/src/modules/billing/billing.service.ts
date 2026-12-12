@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException, NotFoundException, ServiceUnavailableException, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma.service';
 import { PaymentAdapter } from './payment.adapter';
 
@@ -299,7 +300,7 @@ export class BillingService {
    * IMPORTANT: This method runs inside a Prisma $transaction. All database
    * operations here are atomic — either everything commits or nothing does.
    */
-  private async processEvent(tx: any, event: ProviderEvent): Promise<void> {
+  private async processEvent(tx: Prisma.TransactionClient, event: ProviderEvent): Promise<void> {
     const normalizedType = this.classifyEventType(event.type);
 
     switch (normalizedType) {
@@ -367,7 +368,7 @@ export class BillingService {
    * The Payment.providerRef @unique constraint prevents duplicate payment records.
    * The Subscription.providerRef @unique constraint prevents duplicate subscriptions.
    */
-  private async handlePaymentSucceeded(tx: any, event: ProviderEvent): Promise<void> {
+  private async handlePaymentSucceeded(tx: Prisma.TransactionClient, event: ProviderEvent): Promise<void> {
     if (!event.userId || !event.planId) {
       this.logger.warn(`Payment succeeded event ${event.id} missing userId or planId`);
       return;
@@ -444,7 +445,7 @@ export class BillingService {
    * Handle payment failed.
    * Marks the subscription as PAST_DUE if it exists, or just records the event.
    */
-  private async handlePaymentFailed(tx: any, event: ProviderEvent): Promise<void> {
+  private async handlePaymentFailed(tx: Prisma.TransactionClient, event: ProviderEvent): Promise<void> {
     if (event.subscriptionRef) {
       const sub = await tx.subscription.findUnique({ where: { providerRef: event.subscriptionRef } }).catch(() => null);
       if (sub) {
@@ -463,7 +464,7 @@ export class BillingService {
    * Handle subscription updated (created or renewed).
    * Updates the subscription's period end if it exists, or creates it.
    */
-  private async handleSubscriptionUpdated(tx: any, event: ProviderEvent): Promise<void> {
+  private async handleSubscriptionUpdated(tx: Prisma.TransactionClient, event: ProviderEvent): Promise<void> {
     if (!event.subscriptionRef) {
       this.logger.warn(`Subscription updated event ${event.id} missing subscriptionRef`);
       return;
@@ -484,9 +485,10 @@ export class BillingService {
     } else if (event.userId && event.planId) {
       // New subscription created via provider
       const user = await tx.appUser.findUnique({ where: { id: event.userId }, select: { id: true, tenantId: true } });
+      if (!user) throw new Error(`Cannot create subscription: user not found`);
       const plan = await tx.plan.findFirst({ where: { id: event.planId, tenantId: user.tenantId, active: true } });
-      if (!user || !plan) {
-        throw new Error(`Cannot create subscription: user or plan not found`);
+      if (!plan) {
+        throw new Error(`Cannot create subscription: plan not found`);
       }
       await tx.subscription.create({
         data: {
@@ -505,7 +507,7 @@ export class BillingService {
   /**
    * Handle subscription canceled.
    */
-  private async handleSubscriptionCanceled(tx: any, event: ProviderEvent): Promise<void> {
+  private async handleSubscriptionCanceled(tx: Prisma.TransactionClient, event: ProviderEvent): Promise<void> {
     if (!event.subscriptionRef) {
       this.logger.warn(`Subscription canceled event ${event.id} missing subscriptionRef`);
       return;
@@ -525,7 +527,7 @@ export class BillingService {
   /**
    * Handle subscription expired.
    */
-  private async handleSubscriptionExpired(tx: any, event: ProviderEvent): Promise<void> {
+  private async handleSubscriptionExpired(tx: Prisma.TransactionClient, event: ProviderEvent): Promise<void> {
     if (!event.subscriptionRef) return;
     const sub = await tx.subscription.findUnique({ where: { providerRef: event.subscriptionRef } }).catch(() => null);
     if (sub) {
@@ -541,7 +543,7 @@ export class BillingService {
    * Handle refund processed.
    * Creates a refund payment record linked to the original invoice.
    */
-  private async handleRefundProcessed(tx: any, event: ProviderEvent): Promise<void> {
+  private async handleRefundProcessed(tx: Prisma.TransactionClient, event: ProviderEvent): Promise<void> {
     if (!event.paymentRef) {
       this.logger.warn(`Refund event ${event.id} missing paymentRef`);
       return;

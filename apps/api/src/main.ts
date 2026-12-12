@@ -4,7 +4,7 @@ import { AppModule } from './app.module';
 import { PrismaService } from './prisma.service';
 import cookieParser from 'cookie-parser';
 import { json, urlencoded } from 'express';
-import type { Request, Response } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
 
@@ -66,9 +66,9 @@ async function bootstrap() {
   // Only applies to the local-upload path; other routes use JSON.
   const expressLib = await import('express');
   const rawUpload = expressLib.default.raw({ type: '*/*', limit: '500mb' });
-  app.use((req: any, res: any, next: any) => {
+  app.use((req: Request, res: Response, next: NextFunction) => {
     if (req.path?.startsWith('/api/media/local-upload/')) {
-      return rawUpload(req, res, (err?: any) => { if (err) return next(err); next(); });
+      return rawUpload(req, res, (err?: unknown) => { if (err) return next(err); next(); });
     }
     next();
   });
@@ -78,7 +78,7 @@ async function bootstrap() {
   app.use(json({ limit: '10mb', verify: (req, buf) => {
     // Attach the raw buffer so webhook routes can access the exact bytes
     // the provider signed. Only stored once; not used by non-webhook routes.
-    if (Buffer.isBuffer(buf) && !(req as any).rawBody) (req as any).rawBody = buf;
+    if (Buffer.isBuffer(buf) && !(req as Request & { rawBody?: Buffer }).rawBody) (req as Request & { rawBody?: Buffer }).rawBody = buf;
   } }));
   app.use(urlencoded({ extended: true, limit: '10mb' }));
 

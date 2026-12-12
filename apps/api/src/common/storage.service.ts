@@ -2,9 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { Readable } from 'stream';
 import { S3Client, PutObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { createWriteStream, createReadStream, existsSync, mkdirSync, statSync, unlinkSync, rmSync } from 'fs';
+import { createWriteStream, createReadStream, existsSync, mkdirSync, statSync, unlinkSync } from 'fs';
 import { join, dirname, normalize, resolve as resolvePath } from 'path';
-import { randomUUID } from 'crypto';
 
 export interface PresignedUpload { uploadUrl: string; objectKey: string; contentType: string }
 export interface PresignedDownload { downloadUrl: string; objectKey: string; expiresIn: number }
