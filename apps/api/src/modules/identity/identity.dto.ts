@@ -37,8 +37,9 @@ export class RegisterDto {
   name!: string;
 
   @IsString()
+  @IsOptional()
   @IsPhoneNumber()
-  phone!: string;
+  phone?: string;
 
   @IsString()
   @IsOptional()
@@ -55,8 +56,9 @@ export class LoginDto {
 
 export class LoginPhoneDto {
   @IsString()
+  @IsOptional()
   @IsPhoneNumber()
-  phone!: string;
+  phone?: string;
 
   @IsString()
   password!: string;
