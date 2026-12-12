@@ -189,7 +189,10 @@ async function main() {
 
     const expressInstance = app.getHttpAdapter().getInstance();
     expressInstance.use(cookieParser());
-    expressInstance.use(express.json({ limit: '10mb' }));
+    // Preserve raw body for webhook signature verification (mirrors main.ts).
+    expressInstance.use(express.json({ limit: '10mb', verify: (req, buf) => {
+      if (Buffer.isBuffer(buf) && !req.rawBody) req.rawBody = buf;
+    } }));
     expressInstance.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
     // Rate limiting (mirrors main.ts — local per-instance limiter for staging).

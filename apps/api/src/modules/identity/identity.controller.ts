@@ -1,7 +1,9 @@
-import { Controller, Post, Body, HttpStatus, Res, Req } from '@nestjs/common';
+import { Controller, Post, Body, HttpStatus, Res, Req, UseGuards } from '@nestjs/common';
 import { Response, Request } from 'express';
 import { IdentityService } from './identity.service';
 import { RegisterDto, LoginDto, LoginPhoneDto, PasswordResetRequestDto, PasswordResetConfirmDto } from './identity.dto';
+import { JwtAuthGuard } from '../../common/jwt-auth.guard';
+import { CurrentUser, type UserRequest } from '../../common/permissions.decorator';
 
 @Controller('auth')
 export class IdentityController {
@@ -48,7 +50,19 @@ export class IdentityController {
   }
 
   @Post('revoke-all')
-  async revokeAll(@Body('user_id') userId: string, @Res() res: Response) {
+  @UseGuards(JwtAuthGuard)
+  async revokeAll(
+    @CurrentUser() user: UserRequest,
+    @Body('user_id') userId: string,
+    @Res() res: Response,
+  ) {
+    // Only the user themselves can revoke their own tokens.
+    // Cross-user revocation requires the admin API with an admin JWT.
+    if (!userId || userId !== user.id) {
+      return res.status(HttpStatus.FORBIDDEN).json({
+        message: 'You can only revoke your own tokens',
+      });
+    }
     const result = await this.identityService.revokeAllUserTokens(userId);
     return res.status(HttpStatus.OK).json(result);
   }

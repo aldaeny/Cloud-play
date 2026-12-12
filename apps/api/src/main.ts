@@ -46,7 +46,14 @@ async function bootstrap() {
 
   // Cookie parser
   app.use(cookieParser());
-  app.use(json({ limit: '10mb' }));
+  // Preserve the raw request body for webhook signature verification.
+  // Without this, JSON.parse → JSON.stringify round-trips can alter the byte
+  // stream (key ordering, whitespace) and break HMAC signature checks.
+  app.use(json({ limit: '10mb', verify: (req, buf) => {
+    // Attach the raw buffer so webhook routes can access the exact bytes
+    // the provider signed. Only stored once; not used by non-webhook routes.
+    if (Buffer.isBuffer(buf) && !(req as any).rawBody) (req as any).rawBody = buf;
+  } }));
   app.use(urlencoded({ extended: true, limit: '10mb' }));
 
   // Rate limiting (applied to all routes)

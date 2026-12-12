@@ -61,8 +61,13 @@ describe('retained legacy guard security boundaries', () => {
   });
   it('does not accept a user token as an admin token', async () => { await denied(adminGuard, sign(false), 401); });
   it('does not accept an admin token as a user token', async () => { await denied(userGuard, sign(true), 401); });
-  it('resolves tenant and profiles from database, ignoring forged claims', async () => {
-    const { req, ctx } = context(sign(false));
+  it('resolves tenant and profiles from database, rejecting forged tenant claims', async () => {
+    // Defense-in-depth: the guard rejects a JWT whose tenantId does not match
+    // the database, rather than silently ignoring the forged claim.
+    await denied(userGuard, sign(false), 401);
+  });
+  it('accepts a token with matching tenant and resolves profiles from database', async () => {
+    const { req, ctx } = context(sign(false, { tenantId }));
     expect(await userGuard.canActivate(ctx)).toBe(true);
     expect(req.user).toEqual({ id, tenantId, profiles: ['real-profile'] });
   });

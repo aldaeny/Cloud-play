@@ -28,16 +28,18 @@ export class BillingController {
   @Post('webhook')
   @HttpCode(HttpStatus.OK)
   async webhook(
-    @Req() req: Request,
+    @Req() req: Request & { rawBody?: Buffer },
     @Headers('stripe-signature') signature: string,
   ) {
     if (!signature) throw new BadRequestException('Missing signature header');
-    // The raw body is needed for webhook signature verification.
-    // Express raw body is available via req.body when configured with
-    // verify webhook middleware, or as a Buffer when raw() is used.
-    const rawBody = Buffer.isBuffer(req.body)
-      ? req.body
-      : Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body));
+    // Use the preserved raw body for signature verification. This is critical:
+    // the signature is computed over the exact bytes the provider sent, not a
+    // re-serialized JSON representation. Without the raw body, HMAC
+    // verification would fail even with a valid signature.
+    const rawBody = req.rawBody
+      ?? (Buffer.isBuffer(req.body)
+        ? req.body
+        : Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body)));
     return this.billingService.handleWebhook(rawBody, signature);
   }
 
@@ -66,6 +68,9 @@ export class BillingController {
     @Body('plan_id') planId: string,
   ) {
     if (!planId) throw new BadRequestException('plan_id is required');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(planId)) {
+      throw new BadRequestException('plan_id must be a valid UUID');
+    }
     return this.billingService.checkout(user.id, planId, user.tenantId);
   }
 
