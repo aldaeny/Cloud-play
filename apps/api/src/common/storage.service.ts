@@ -218,7 +218,7 @@ export class StorageService {
       return { status, headers, body: stream };
     }
 
-    // S3 mode (unchanged)
+    // S3 mode
     const commandInput: ConstructorParameters<typeof GetObjectCommand>[0] = {
       Bucket: this.bucket, Key: objectKey,
     };
