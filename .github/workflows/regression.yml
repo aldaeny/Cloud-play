@@ -70,14 +70,32 @@ jobs:
             sleep 1
           done
           export MEDIA_FIXTURES="$GITHUB_WORKSPACE/.cache/media-fixtures"
-          npm run test:browser --workspace aether-web
-          npm run test:channels:browser --workspace aether-web
-          npm run test:layout --workspace aether-web
-          npm run test:search:browser --workspace aether-web
-          npm run test:popup --workspace aether-web
-          npm run test:design --workspace aether-web
-          npm run test:brand --workspace aether-web
-          node apps/web/tests/white-label-browser.mjs
+          # Run each browser test with diagnostic annotations so failures are
+          # visible via the check-runs API even when raw logs are unreachable.
+          step17_failed=0
+          for entry in \
+            "test:browser|npm run test:browser --workspace aether-web" \
+            "test:channels:browser|npm run test:channels:browser --workspace aether-web" \
+            "test:layout|npm run test:layout --workspace aether-web" \
+            "test:search:browser|npm run test:search:browser --workspace aether-web" \
+            "test:popup|npm run test:popup --workspace aether-web" \
+            "test:design|npm run test:design --workspace aether-web" \
+            "test:brand|npm run test:brand --workspace aether-web" \
+            "white-label-browser|node apps/web/tests/white-label-browser.mjs"; do
+            label="${entry%%|*}"
+            cmd="${entry#*|}"
+            echo "::group::Running $label"
+            if eval "$cmd"; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              echo "::error title=Browser regression ($label)::test '$label' exited with non-zero status"
+              step17_failed=1
+            fi
+          done
+          if [[ "$step17_failed" -ne 0 ]]; then
+            exit 1
+          fi
       - name: Actual Admin browser provider and sync states (API fixtures)
         shell: bash
         run: |

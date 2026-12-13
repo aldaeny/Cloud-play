@@ -17,9 +17,12 @@ if [[ -n "${GITHUB_TOKEN:-}" ]]; then
   api_curl+=(--header "Authorization: Bearer $GITHUB_TOKEN")
 fi
 
-asset_info=$("${api_curl[@]}" \
-  "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases?per_page=30" \
-  | python3 -c '
+# Retry the API query up to 3 times — GitHub API can return transient 403/429.
+asset_info=""
+for api_attempt in 1 2 3; do
+  if asset_info=$("${api_curl[@]}" \
+    "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases?per_page=30" \
+    | python3 -c '
 import json, sys
 releases = json.load(sys.stdin)
 for r in releases:
@@ -36,7 +39,16 @@ for r in releases:
             }))
             sys.exit(0)
 sys.exit(1)
-')
+'); then
+    break
+  fi
+  echo "API query attempt $api_attempt failed, retrying in $((api_attempt * 5))s..." >&2
+  sleep $((api_attempt * 5))
+done
+if [[ -z "$asset_info" ]]; then
+  echo "FFmpeg API query failed after 3 attempts" >&2
+  exit 1
+fi
 
 tag=$(printf '%s' "$asset_info" | python3 -c 'import json,sys;print(json.load(sys.stdin)["tag"])')
 asset=$(printf '%s' "$asset_info" | python3 -c 'import json,sys;print(json.load(sys.stdin)["name"])')
