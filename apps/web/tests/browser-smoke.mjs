@@ -58,7 +58,7 @@ for (const route of ['/', '/movies', '/series', '/live', '/my-tv', '/tv-sources'
 }
 await check('Live without operator configuration shows honest setup state', async () => {
   await goto('/live');
-  assert.ok(await page.getByText('لم تُربط قائمة قنوات مرخّصة بعد').isVisible());
+  assert.ok(await page.getByText('لا توجد قائمة قنوات مرخّصة من المشغّل بعد').isVisible());
   assert.equal(await page.locator('.live-card').count(), 0);
 });
 await check('unknown channel has a not-found state and back link', async () => {
@@ -80,7 +80,7 @@ await check('theme and language persist across the hybrid router boundary', asyn
   await page.waitForTimeout(700);
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
-  assert.ok(await page.getByText('No licensed channel list is connected yet').isVisible());
+  assert.ok(await page.getByText('No operator playlist is connected yet').isVisible());
   await page.locator('.app-theme-btn').click();
   await page.locator('[role="menuitemradio"]').filter({ hasText: /Dark|داكن/ }).first().click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
