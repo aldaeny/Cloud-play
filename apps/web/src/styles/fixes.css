@@ -12,12 +12,14 @@
  *    page (the JS timer's shorter fallback still wins when JS is alive).
  */
 
-/* 1 — reserve bottom space while the dock is mounted. */
+/* 1 — reserve bottom space while the dock is mounted. The dock is 90 px tall on
+   desktop and 116 px on a phone (safe area included), so a 48 px reservation
+   left the last rows and the footer's legal line underneath the pill. */
 body.cp-has-global-nav {
-  padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
 }
 body.cp-has-global-nav main {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
 }
 
 /* 2 — the intro skip is never trapped under the dock. */
