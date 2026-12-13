@@ -347,7 +347,7 @@ try {
         JOIN "XtreamCatalogSnapshot" c ON c."serverId"=s.id ORDER BY s.id`);
       assert.deepEqual(actual.rows, expected.rows);
       assert.equal((await connection.query(`SELECT count(*)::int AS n FROM pg_tables WHERE schemaname='public'
-        AND tablename NOT LIKE 'cloudplay_%' AND rowsecurity`)).rows[0].n, 59);
+        AND tablename NOT LIKE 'cloudplay_%' AND rowsecurity`)).rows[0].n, 61);
       assert.equal((await connection.query("SELECT rolbypassrls FROM pg_roles WHERE rolname='authenticated'")).rows[0].rolbypassrls, false);
       assert.equal((await connection.query('SELECT count(*)::int AS n FROM "AppUser" WHERE id=$1',[user.id])).rows[0].n, 1);
       assert.ok((await connection.query("SELECT count(*)::int AS n FROM pg_constraint WHERE contype='f'")).rows[0].n > 30);

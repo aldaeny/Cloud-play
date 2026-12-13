@@ -44,8 +44,23 @@ url=$(printf '%s' "$asset_info" | python3 -c 'import json,sys;print(json.load(sy
 
 archive="$root/$asset"
 trap 'rm -f "$archive"' EXIT
-curl --fail --location --retry 2 --connect-timeout 20 --max-time 240 --proto '=https' --proto-redir '=https' \
-  "$url" --output "$archive"
+
+# Retry the download up to 3 times — GitHub release assets can return
+# transient 403 (rate limiting on release-assets.githubusercontent.com).
+download_ok=0
+for attempt in 1 2 3; do
+  if curl --fail --location --retry 2 --connect-timeout 20 --max-time 240 --proto '=https' --proto-redir '=https' \
+    "$url" --output "$archive" 2>&1; then
+    download_ok=1
+    break
+  fi
+  echo "Download attempt $attempt failed, retrying in $((attempt * 5))s..."
+  sleep $((attempt * 5))
+done
+if [[ "$download_ok" -ne 1 ]]; then
+  echo "FFmpeg download failed after 3 attempts" >&2
+  exit 1
+fi
 # Explicit member only; no extraction of arbitrary paths or installer execution.
 member="${asset%.tar.xz}/bin/ffmpeg"
 tar -xJf "$archive" -C "$root/ffmpeg" --strip-components=2 "$member"
