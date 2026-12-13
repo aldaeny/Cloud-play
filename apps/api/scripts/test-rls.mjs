@@ -129,7 +129,7 @@ export async function testRls(pool, root, check) {
     await pool.query(await readFile(path.join(migration, 'rollback.sql'), 'utf8'));
     const flags = await pool.query(`SELECT tablename,rowsecurity FROM pg_tables WHERE schemaname='public'
       AND tablename NOT LIKE 'cloudplay_%'`);
-    for (const row of flags.rows) assert.equal(row.rowsecurity, ['ExternalPlaybackLease','ExternalGeoNonce','XtreamCatalogSnapshot','ExternalServer','ContentLicense','LicenseReview','LicenseDocument','ProviderGroup','ExternalChannel','ChannelSource','ExternalFailoverEvent','ExternalReportSchedule','ExternalReportDelivery','ServerSchedule','ServerHealthCheck','ServerAuditLog','IPTVCategory','M3USource','IPTVAccount','IPTVConnection','EPGChannel','EPGProgram','TranscodingProfile','IPTVSyncJob','RefreshToken'].includes(row.tablename));
+    for (const row of flags.rows) assert.equal(row.rowsecurity, ['ExternalPlaybackLease','ExternalGeoNonce','XtreamCatalogSnapshot','ExternalServer','ContentLicense','LicenseReview','LicenseDocument','ProviderGroup','ExternalChannel','ChannelSource','ExternalFailoverEvent','ExternalReportSchedule','ExternalReportDelivery','ServerSchedule','ServerHealthCheck','ServerAuditLog','IPTVCategory','M3USource','IPTVAccount','IPTVConnection','EPGChannel','EPGProgram','TranscodingProfile','IPTVSyncJob','RefreshToken','PasswordResetToken','WebhookEvent'].includes(row.tablename));
     await pool.query(await readFile(path.join(migration, 'migration.sql'), 'utf8'));
     assert.equal((await pool.query(`SELECT count(*)::int AS n FROM pg_tables WHERE schemaname='public'
         AND tablename NOT LIKE 'cloudplay_%' AND rowsecurity`)).rows[0].n, 61);
