@@ -27,7 +27,14 @@
 function contentSecurityPolicy(isProduction) {
   // In development, the API and stream proxy run on localhost over HTTP.
   // In production, streams are served over HTTPS from the configured domain.
-  const mediaAndConnectExtra = isProduction ? '' : ' http://localhost:* http://127.0.0.1:*';
+  // When the API itself is on localhost (local/staging even in production mode),
+  // we must allow localhost media/connect and skip upgrade-insecure-requests
+  // or the browser will upgrade HTTP to HTTPS and break all local requests.
+  // API_INTERNAL_URL defaults to http://localhost:3000 in play.ts when unset.
+  const apiUrl = process.env.API_INTERNAL_URL || 'http://localhost:3000';
+  const apiIsLocalhost = /https?:\/\/(localhost|127\.0\.0\.1)/.test(apiUrl);
+  const allowLocalhost = !isProduction || apiIsLocalhost;
+  const mediaAndConnectExtra = allowLocalhost ? ' http://localhost:* http://127.0.0.1:*' : '';
   const directives = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' https://www.gstatic.com",
@@ -40,7 +47,7 @@ function contentSecurityPolicy(isProduction) {
     "base-uri 'self'",
     "form-action 'self'",
     isProduction ? "frame-ancestors 'self'" : 'frame-ancestors *',
-    ...(isProduction ? ['upgrade-insecure-requests'] : []),
+    ...(isProduction && !apiIsLocalhost ? ['upgrade-insecure-requests'] : []),
   ];
   return directives.join('; ');
 }
