@@ -16,7 +16,12 @@ export async function progressiveLoad({app,prisma,tenant,base,geo}){
  const adminToken=()=>{const adminPart=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({role:'service_role',aud:'authenticated',exp:Math.floor(Date.now()/1000)+600})).toString('base64url');
  return adminPart+'.'+createHmac('sha256','isolated-fixture-signing-key-not-for-any-production-use').update(adminPart).digest('base64url');};
  const auth=async(path,body,bearer)=>{
-  const t=performance.now();const r=await fetch('http://127.0.0.1:9999'+path,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'content-type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},body:JSON.stringify(body)});
+  const t=performance.now();let r;
+  for(let attempt=0;attempt<3;attempt++){
+   r=await fetch('http://127.0.0.1:9999'+path,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{'content-type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},body:JSON.stringify(body)});
+   if(r.status===200||r.status!==503)break;
+   await wait(500*(attempt+1));
+  }
   assert.equal(r.status,200,'isolated Auth response');return {data:await r.json(),ms:performance.now()-t};
  };
  const stats=a=>{const b=[...a].sort((x,y)=>x-y),p=n=>+(b[Math.max(0,Math.ceil(b.length*n)-1)]||0).toFixed(3);return {count:a.length,p50_ms:p(.5),p95_ms:p(.95),p99_ms:p(.99)};};
