@@ -92,7 +92,7 @@ jobs:
               echo "::endgroup::"
             else
               echo "::endgroup::"
-              fail_lines=$( { grep -i 'FAIL' "$log_file" || true; } | head -10 | tr '\n' ' ' | tr -d '\r' | head -c 1500)
+              fail_lines=$( { grep -iA1 'FAIL' "$log_file" || true; } | head -15 | tr '\n' ' ' | tr -d '\r' | head -c 2000)
               summary_line=$( { grep -iE '[0-9]+ passed.*[0-9]+ failed' "$log_file" || true; } | tail -1 | tr -d '\r')
               echo "::error title=Browser regression ($label)::test '$label' failed. FAILs: $fail_lines Summary: $summary_line"
               step17_failed=1
