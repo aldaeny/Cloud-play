@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 const base=process.env.BASE_URL||'http://127.0.0.1:3001';
 const executable=process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined;
-const headlessMediaArgs=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-features=CastDeviceDiscovery'];
+const headlessMediaArgs=['--disable-features=CastDeviceDiscovery'];
 const browser=await chromium.launch({headless:true,executablePath:executable,args:headlessMediaArgs});
 const page=await browser.newPage();
 const errors=[];page.on('pageerror',error=>errors.push(error.message));

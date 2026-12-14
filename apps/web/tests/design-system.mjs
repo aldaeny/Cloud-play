@@ -13,13 +13,13 @@ import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:3001';
 let executable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '';
-let args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'];
+let args = ['--disable-features=CastDeviceDiscovery'];
 let env = { ...process.env };
 if (!executable) {
   try {
     const sparticuz = (await import('@sparticuz/chromium')).default;
     executable = await sparticuz.executablePath();
-    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'].filter(arg => arg !== '--single-process');
+    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage', '--disable-features=CastDeviceDiscovery'].filter(arg => arg !== '--single-process');
     if (existsSync('/tmp/al2023/lib')) env = { ...env, LD_LIBRARY_PATH: '/tmp/al2023/lib', FONTCONFIG_PATH: '/tmp/fonts' };
   } catch { executable = chromium.executablePath(); }
 }

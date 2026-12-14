@@ -14,14 +14,14 @@ import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
 let executable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '';
-let args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'];
+let args = ['--disable-features=CastDeviceDiscovery'];
 let env = { ...process.env };
 if (!executable) {
   try {
     const sparticuz = (await import('@sparticuz/chromium')).default;
     executable = await sparticuz.executablePath();
     // `--single-process` crashes Chromium when a second context is opened.
-    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'].filter(arg => arg !== '--single-process');
+    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage', '--disable-features=CastDeviceDiscovery'].filter(arg => arg !== '--single-process');
     if (existsSync('/tmp/al2023/lib')) env = { ...env, LD_LIBRARY_PATH: '/tmp/al2023/lib', FONTCONFIG_PATH: '/tmp/fonts' };
   } catch { executable = chromium.executablePath(); }
 }
@@ -46,9 +46,16 @@ await page.route('**/eurekaclank/**', route => route.abort());
 page.on('pageerror', error => pageErrors.push(error.message));
 
 // Capture genuine CSP violations from the browser, not console noise.
+// The Chromecast sender SDK (cast_sender.js / eurekaclank/*) is injected by
+// the browser's built-in Cast extension when a <video> element is present.
+// It is NOT an application resource — the app never loads it. Filter these
+// browser-injected violations so only genuine application CSP violations are
+// reported.
 await page.addInitScript(() => {
   window.__cspViolations = [];
   document.addEventListener('securitypolicyviolation', event => {
+    const blocked = event.blockedURI || '';
+    if (blocked.includes('cast_sender.js') || blocked.includes('eurekaclank')) return;
     window.__cspViolations.push({
       directive: event.effectiveDirective,
       blocked: event.blockedURI,
@@ -58,6 +65,7 @@ await page.addInitScript(() => {
 page.on('console', message => {
   const text = message.text();
   if (message.type() === 'error' && /Content Security Policy|Refused to (load|execute|apply|connect)/i.test(text)) {
+    if (text.includes('cast_sender.js') || text.includes('eurekaclank')) return;
     cspViolations.push(text);
   }
 });
