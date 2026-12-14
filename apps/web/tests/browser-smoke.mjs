@@ -152,6 +152,7 @@ if (mediaDir) {
   });
   await check('HLS fixture actually decodes; quality/audio/subtitle tracks are real', async () => {
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 60000 });
+    await page.waitForFunction(() => { const el = document.querySelector('.cp-player'); const s = el?.getAttribute('data-playback-status'); return s && s !== 'loading' && s !== 'ready'; }, null, { timeout: 5000 }).catch(() => {});
     if (await page.locator('.cp-player').getAttribute('data-playback-status') === 'blocked') await page.locator('.cp-player-status button').click();
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 45000 });
     await page.getByRole('button', { name: 'إعدادات المشغّل' }).click();
@@ -181,6 +182,7 @@ if (mediaDir) {
   await check('DASH fixture actually decodes through dash.js', async () => {
     await goto('/live/fixture-dash');
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 60000 });
+    await page.waitForFunction(() => { const el = document.querySelector('.cp-player'); const s = el?.getAttribute('data-playback-status'); return s && s !== 'loading' && s !== 'ready'; }, null, { timeout: 5000 }).catch(() => {});
     if (await page.locator('.cp-player').getAttribute('data-playback-status') === 'blocked') await page.locator('.cp-player-status button').click();
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 45000 });
     assert.ok(await page.locator('.cp-player video').evaluate(v => v.videoWidth > 0));
@@ -188,6 +190,7 @@ if (mediaDir) {
   await check('MP4 fixture decodes and transport controls work', async () => {
     await goto('/live/fixture-mp4');
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 60000 });
+    await page.waitForFunction(() => { const el = document.querySelector('.cp-player'); const s = el?.getAttribute('data-playback-status'); return s && s !== 'loading' && s !== 'ready'; }, null, { timeout: 5000 }).catch(() => {});
     if (await page.locator('.cp-player').getAttribute('data-playback-status') === 'blocked') await page.locator('.cp-player-status button').click();
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 45000 });
     await page.getByRole('button', { name: 'إيقاف مؤقت' }).click();
