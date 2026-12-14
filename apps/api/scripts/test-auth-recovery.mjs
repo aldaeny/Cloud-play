@@ -88,14 +88,23 @@ try {
       AUTH_PLAYBACK_SESSION:JSON.stringify(playbackLogin.data),
       NODE_EXTRA_CA_CERTS: path.join(process.env.AUTH_FIXTURE_CERT_DIR, 'cert.pem') },
   }).catch(error=>{
-    for(const line of String(error.stdout||'').split('\n').filter(line=>/^::error title=Protected playback stage::[a-z_]+(?:; expected \d{3} got \d{3})?$/.test(line)))console.log(line);
+    for(const line of String(error.stdout||'').split('\n').filter(line=>/^::error title=Protected playback stage::/.test(line)))console.log(line);
     for(const line of String(error.stdout||'').split('\n').filter(line=>line.startsWith('LOAD_FAILURE ')))console.log('::error title=Isolated load failure::'+line.slice('LOAD_FAILURE '.length));
     for(const line of String(error.stdout||'').split('\n').filter(line=>line.startsWith('::notice title=Isolated ten-minute soak::')))console.log(line);
+    for(const line of String(error.stdout||'').split('\n').filter(line=>/^PASS /.test(line)&&!line.startsWith('PASS protected authenticated playback:')))console.log('::notice title=Child progress::'+line.slice(0,200));
     const safeLines=String(error.stdout||'').split('\n').filter(line=>/^PASS protected authenticated playback:/.test(line));
     for(const line of safeLines)console.log('::notice title=Protected playback completed stage::'+line);
     const details=String(error.stderr||'');
     const expected=details.match(/(NEXT_FIXTURE_EXITED|Next fixture ready|TimeoutError|AssertionError|SUPABASE_SESSION_REVOKED|AUTH_SESSION_CHECK_UNAVAILABLE|no external provider contact)/)?.[1]||'CHILD_INTEGRATION_FAILED';
     console.log('::error title=Protected playback isolated failure::'+expected);
+    // Sanitized error context for diagnosis: assertion messages and stack frames only.
+    // Never URLs, headers, tokens, or DATABASE_URL values.
+    const errContext=details.split('\n')
+      .filter(l=>/AssertionError|ERR_ASSERTION|Expected values|actual:|expected:|at file|at async|message:|TypeError|ReferenceError|SyntaxError|Error:|Cannot find module|NEXT_FIXTURE|TimeoutError|timed out/i.test(l))
+      .slice(-15).join(' | ');
+    if(errContext)console.log('::error title=Child error context::'+errContext.slice(0,1500));
+    const lastOut=String(error.stdout||'').split('\n').filter(l=>l.trim()).slice(-5);
+    if(lastOut.length)console.log('::error title=Child last stdout::'+lastOut.join(' | ').slice(0,800));
     throw new Error('ISOLATED_NEST_PLAYBACK_FAILED');
   });
   if(process.env.ISOLATED_SOAK_MS){const soakLine=nestResult.stdout.split('\n').find(line=>line.startsWith('::notice title=Isolated ten-minute soak::'));assert.ok(soakLine);console.log(soakLine);}
