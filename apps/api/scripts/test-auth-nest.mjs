@@ -110,6 +110,9 @@ try {
   assert.equal((await owner.requireOwner({ headers: { authorization: bearer } })).userId, user.id);
   process.env.XTREAM_OWNER_USER_IDS = otherUser;
   await assert.rejects(owner.requireOwner({ headers: { authorization: bearer } }), error => error.code === 'NOT_AUTHORIZED');
+  // Reset owner IDs to the test user before playback so any Next.js route
+  // that calls requireOwner (e.g. /api/xtream/session) admits the session.
+  process.env.XTREAM_OWNER_USER_IDS = user.id;
   const {testProtectedAuthPlayback}=await import('./test-protected-auth-playback.mjs');
   const playbackSession=JSON.parse(process.env.AUTH_PLAYBACK_SESSION);
   const prisma=app.get(require(path.join(api,'dist/prisma.service.js')).PrismaService);
