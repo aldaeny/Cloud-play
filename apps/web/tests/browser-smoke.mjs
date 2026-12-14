@@ -193,6 +193,7 @@ if (mediaDir) {
     await page.waitForFunction(() => { const el = document.querySelector('.cp-player'); const s = el?.getAttribute('data-playback-status'); return s && s !== 'loading' && s !== 'ready'; }, null, { timeout: 5000 }).catch(() => {});
     if (await page.locator('.cp-player').getAttribute('data-playback-status') === 'blocked') await page.locator('.cp-player-status button').click();
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 45000 });
+    await page.waitForFunction(() => document.querySelector('.cp-player')?.getAttribute('data-playback-status') === 'playing', null, { timeout: 10000 });
     await page.getByRole('button', { name: 'إيقاف مؤقت' }).click();
     assert.equal(await page.locator('.cp-player video').evaluate(v => v.paused), true);
     await page.getByRole('button', { name: 'تشغيل', exact: true }).first().click();
