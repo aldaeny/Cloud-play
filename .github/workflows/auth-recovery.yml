@@ -49,6 +49,8 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' \
             -addext 'subjectAltName=IP:127.0.0.1' -keyout .cache/auth-fixture/key.pem -out .cache/auth-fixture/cert.pem
       - name: Install isolated playback browser and generate synthetic media
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node scripts/fixture-tool-step.mjs browser_install node scripts/install-ci-browser.mjs
           node scripts/fixture-tool-step.mjs ffmpeg_install bash scripts/install-ci-ffmpeg.sh
