@@ -10,9 +10,11 @@ RUN apk add --no-cache ffmpeg openssl
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+# npm workspaces may keep version-conflicting dependencies local to apps/api.
+# Copy the workspace-scoped tree too (e.g. @nestjs/config is not hoisted to root).
+COPY --from=builder --chown=node:node /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=builder --chown=node:node /app/apps/worker-media/dist ./apps/worker-media/dist
 COPY --from=builder --chown=node:node /app/apps/worker-media/package.json ./apps/worker-media/package.json
-COPY --from=builder --chown=node:node /app/apps/api/node_modules/.prisma ./apps/api/node_modules/.prisma
 USER node
 EXPOSE 3004
 CMD ["node", "apps/worker-media/dist/worker.js"]
