@@ -27,7 +27,7 @@ try {
   const compose = args => { lastStep=args[0]+':'+args.filter(v=>['api','worker-media','web','admin','tools','postgres','redis','minio','minio-init','bootstrap','migrate','demo-import'].includes(v)).join(','); console.log('Local lifecycle step: '+lastStep); return docker(['compose','--project-name',project,'--env-file','.env',
     '-f','infra/docker/compose.yml','-f','infra/docker/compose.local.yml','-f','infra/docker/compose.selfhost.yml', ...args],
     { env: { ...process.env, ...localEnv, SELFHOST_RELEASE: release } }); };
-  diagnoseServices=()=>{for(const service of ['auth','postgres','minio','minio-init']){try{const logs=compose(['logs','--no-color','--tail','35',service]).toString();console.error('::error title=Local service '+service+'::'+redactDiagnostic(logs,diagnosticSecrets).replaceAll('%','%25'));}catch{}}};
+  diagnoseServices=()=>{for(const service of ['auth','postgres','minio','minio-init','worker-media','api','web','admin']){try{const logs=compose(['logs','--no-color','--tail','50',service]).toString();console.error('::error title=Local service '+service+'::'+redactDiagnostic(logs,diagnosticSecrets).replaceAll('%','%25'));}catch{}}};
   const cid = service => compose(['ps','-a','-q',service]).toString().trim();
   const volume = service => {
     const id = cid(service); if (!id) throw new Error('Required local service absent');

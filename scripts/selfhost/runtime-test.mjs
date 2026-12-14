@@ -42,12 +42,15 @@ try {
   }
   // Patch baseline cli.mjs: split minio build from Node app builds to avoid
   // parallel build memory pressure (minio Go compilation is memory-intensive).
+  // Also extend diagnoseServices to capture worker-media/api/web/admin logs.
   {
     const f=path.join(baselineRoot,'scripts/selfhost/cli.mjs');
     if(existsSync(f)){let c=readFileSync(f,'utf8');
       c=c.replace(/compose\(\['build','api','worker-media','web','admin','tools','minio'\]\);/g,"compose(['build','minio']);\n    compose(['build','api','worker-media','web','admin','tools']);");
+      c=c.replace(/\['auth','postgres','minio','minio-init'\]/g,"['auth','postgres','minio','minio-init','worker-media','api','web','admin']");
+      c=c.replace(/'--tail','35'/g,"'--tail','50'");
       writeFileSync(f,c);
-      console.log('Patched baseline cli.mjs: split minio build');
+      console.log('Patched baseline cli.mjs: split minio build + extended diagnostics');
     }
   }
   run(process.execPath,['scripts/selfhost/init.mjs'],{cwd:baselineRoot});
