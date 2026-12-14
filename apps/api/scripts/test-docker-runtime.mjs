@@ -27,10 +27,10 @@ try{
  {const unreachableDbUrl='postgresql://isolated:isolated@127.0.0.1:1/postgres?connection_limit=3&pool_timeout=2&connect_timeout=1';
   let dbOutput='',dbExited=false;
   try{run(['run','--rm','--network',network,...envArgs,'-e','DATABASE_URL='+unreachableDbUrl,image]);dbExited=false;}
-  catch(e){dbExited=true;dbOutput=String(e.stderr||'')+String(e.stdout||'')+String(e.message||'');}
+  catch(e){dbExited=true;dbOutput=String(e.stderr||'')+String(e.stdout||'');}
   console.log('::notice title=Docker unreachable DB output::'+JSON.stringify({exited:dbExited,output:dbOutput.slice(0,1500)}));
   assert.ok(dbExited,'container must exit non-zero when database is unreachable');
-  assert.match(dbOutput,/P1\d{3}|database server|ECONNREFUSED|Connection refused|PrismaClient|Timed out|connect_timeout|connection/i,'unreachable DB output must indicate connection failure: '+dbOutput.slice(0,300));
+  assert.match(dbOutput,/P1\d{3}|database server|ECONNREFUSED|Connection refused|PrismaClient|Timed out/i,'unreachable DB output must indicate connection failure: '+dbOutput.slice(0,300));
  }
  passed('startup rejects unreachable isolated database with native connection failure');
  run(['run','-d','--name',db,'--label','cloudplay.fixture=docker-native','--network',network,'-e','POSTGRES_PASSWORD='+password,'postgres:17']);ownedDb=true;

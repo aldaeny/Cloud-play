@@ -6,7 +6,10 @@ COPY . .
 ENV PRISMA_REQUIRE_NATIVE=true
 RUN npm ci --no-audit --no-fund && npm run build --workspace aether-api \
  && test -n "$(find node_modules/.prisma/client -name 'libquery_engine-*.so.node' -print -quit)" \
- && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+ && cp -a node_modules/.prisma /tmp/prisma-engine-backup \
+ && npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
+ && rm -rf node_modules/.prisma && cp -a /tmp/prisma-engine-backup node_modules/.prisma && rm -rf /tmp/prisma-engine-backup \
+ && test -n "$(find node_modules/.prisma/client -name 'libquery_engine-*.so.node' -print -quit)"
 
 FROM node:22-bookworm-slim AS runtime
 ARG CLOUDPLAY_RELEASE
