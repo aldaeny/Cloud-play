@@ -144,8 +144,10 @@ try {
   pass('restored real GoTrue session remains valid; restored private VOD segment accessible with synthetic trusted context');
   currentStep='verify-restore';
   assert.deepEqual(after,before);
+  assert.throws(()=>cli('restore',target,[archive]));
   pass('actual separate-project database + MinIO restore preserves all public/auth row hashes, RLS/index/grant hashes, tenant/staff/branding and exact object bytes; populated restore denied');
   currentStep='corrupt-archive-test';
+  const manifestPath=path.join(archive,'manifest.json'),manifest=readFileSync(manifestPath,'utf8');
   const bad=JSON.parse(manifest);bad.files['objects.tar']='0'.repeat(64);writeFileSync(manifestPath,JSON.stringify(bad));
   assert.throws(()=>cli('restore','cloudplay-local-corrupt',[archive]));
   assert.equal(compose('cloudplay-local-corrupt',['ps','-a','-q']),'');
