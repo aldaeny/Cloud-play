@@ -19,7 +19,7 @@ export async function privateMediaLive({prisma,userId,secondUserId,token,secondT
   execFileSync(process.execPath,['node_modules/typescript/bin/tsc',...['playlist/import','playlist/stream','xtream/play','xtream/stream','private-media/renew'].map(r=>'apps/web/pages/api/'+r+'.ts'),'--outDir',out,'--module','commonjs','--target','es2022','--esModuleInterop','--skipLibCheck','--strict'],{stdio:'pipe'});
   const handlers=Object.fromEntries(['playlist/import','playlist/stream','xtream/play','xtream/stream','private-media/renew'].map(r=>['/api/'+r,require('./pages/api/'+r+'.js').default]));
   const secret='isolated-live-private-media-secret',geoKey=process.env.EXTERNAL_GEO_SIGNING_KEY;
-  Object.assign(process.env,{NODE_ENV:'production',API_INTERNAL_URL:apiOrigin,VERCEL:'1',EXTERNAL_TRUST_VERCEL_GEO:'true',EXTERNAL_GEO_SIGNING_KEY:geoKey,XTREAM_OWNER_USER_IDS:[userId,secondUserId].join(','),PRIVATE_MEDIA_ALLOWED_COUNTRIES:'IQ',PLAYLIST_PROXY_SECRET:secret,XTREAM_PROXY_SECRET:secret,XTREAM_CATALOG_ENABLED:'true',XTREAM_BASE_URL:'https://fixture.example',XTREAM_USERNAME:'synthetic-private-user',XTREAM_PASSWORD:'synthetic-private-password'});
+  Object.assign(process.env,{NODE_ENV:'production',API_INTERNAL_URL:apiOrigin,VERCEL:'1',EXTERNAL_TRUST_VERCEL_GEO:'true',EXTERNAL_GEO_SIGNING_KEY:geoKey,XTREAM_OWNER_USER_IDS:[userId,secondUserId].join(','),PRIVATE_MEDIA_ALLOWED_COUNTRIES:'IQ',PLAYLIST_PROXY_SECRET:secret,XTREAM_PROXY_SECRET:secret,XTREAM_CATALOG_ENABLED:'true',XTREAM_BASE_URL:'https://fixture.example',XTREAM_USERNAME:'synthetic-private-user',XTREAM_PASSWORD:'synthetic-private-password',FREE_ACCESS:'false'});
   stage='media_fixture';
   mediaServer=https.createServer(tlsOptions,async(req,res)=>{
    try{
@@ -71,7 +71,7 @@ export async function privateMediaLive({prisma,userId,secondUserId,token,secondT
  finally{
   await prisma.$executeRaw`UPDATE auth.sessions SET not_after=NULL WHERE id=${otherSid}::uuid`;
   https.request=originalRequest;dns.lookup=lookup;
-  for(const name of ['NODE_ENV','API_INTERNAL_URL','VERCEL','EXTERNAL_TRUST_VERCEL_GEO','EXTERNAL_GEO_SIGNING_KEY','XTREAM_OWNER_USER_IDS','PRIVATE_MEDIA_ALLOWED_COUNTRIES','PLAYLIST_PROXY_SECRET','XTREAM_PROXY_SECRET','XTREAM_CATALOG_ENABLED','XTREAM_BASE_URL','XTREAM_USERNAME','XTREAM_PASSWORD','PRIVATE_MEDIA_PUBLIC_ORIGIN']){if(before[name]===undefined)delete process.env[name];else process.env[name]=before[name];}
+  for(const name of ['NODE_ENV','API_INTERNAL_URL','VERCEL','EXTERNAL_TRUST_VERCEL_GEO','EXTERNAL_GEO_SIGNING_KEY','XTREAM_OWNER_USER_IDS','PRIVATE_MEDIA_ALLOWED_COUNTRIES','PLAYLIST_PROXY_SECRET','XTREAM_PROXY_SECRET','XTREAM_CATALOG_ENABLED','XTREAM_BASE_URL','XTREAM_USERNAME','XTREAM_PASSWORD','PRIVATE_MEDIA_PUBLIC_ORIGIN','FREE_ACCESS']){if(before[name]===undefined)delete process.env[name];else process.env[name]=before[name];}
   if(edge)await new Promise(r=>edge.close(r));if(mediaServer)await new Promise(r=>mediaServer.close(r));rmSync(out,{recursive:true,force:true});
  }
 }
