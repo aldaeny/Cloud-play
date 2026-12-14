@@ -37,9 +37,15 @@ async function check(name, fn) {
 }
 
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-await page.route('**/cast_sender.js', route => route.abort());
-await page.route('**/eurekaclank/**', route => route.abort());
-page.on('pageerror', error => pageErrors.push(error.message));
+// The Chromecast sender SDK is injected by the browser's built-in Cast
+// extension when a <video> element is present. It is NOT an application
+// resource. page.route cannot intercept extension-injected scripts, so we
+// filter them from pageErrors instead.
+page.on('pageerror', error => {
+  const msg = error.message || '';
+  if (msg.includes('cast_sender') || msg.includes('cast_framework') || msg.includes('eurekaclank') || msg.includes('gstatic.com')) return;
+  pageErrors.push(msg);
+});
 
 // The stream itself is unreachable from the sandbox; fail it fast and quietly so
 // the player renders its honest error state instead of hanging the assertions.

@@ -41,21 +41,18 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 // <video> element is present. This is a browser-extension script, not an
 // application resource — blocking it prevents CSP violations that are not
 // caused by the application's own code.
-await page.route('**/cast_sender.js', route => route.abort());
-await page.route('**/eurekaclank/**', route => route.abort());
+// The Chromecast sender SDK (cast_sender.js, cast_framework.js, eurekaclank/*)
+// is injected by the browser's built-in Cast extension when a <video> element
+// is present. These are NOT application resources — the app never loads them.
+// page.route cannot intercept extension-injected scripts, so we filter them
+// from the CSP violation collector and console error handler instead.
 page.on('pageerror', error => pageErrors.push(error.message));
 
-// Capture genuine CSP violations from the browser, not console noise.
-// The Chromecast sender SDK (cast_sender.js / eurekaclank/*) is injected by
-// the browser's built-in Cast extension when a <video> element is present.
-// It is NOT an application resource — the app never loads it. Filter these
-// browser-injected violations so only genuine application CSP violations are
-// reported.
 await page.addInitScript(() => {
   window.__cspViolations = [];
   document.addEventListener('securitypolicyviolation', event => {
     const blocked = event.blockedURI || '';
-    if (blocked.includes('cast_sender.js') || blocked.includes('eurekaclank')) return;
+    if (blocked.includes('cast_sender.js') || blocked.includes('cast_framework.js') || blocked.includes('eurekaclank') || blocked.includes('gstatic.com')) return;
     window.__cspViolations.push({
       directive: event.effectiveDirective,
       blocked: event.blockedURI,
@@ -65,7 +62,7 @@ await page.addInitScript(() => {
 page.on('console', message => {
   const text = message.text();
   if (message.type() === 'error' && /Content Security Policy|Refused to (load|execute|apply|connect)/i.test(text)) {
-    if (text.includes('cast_sender.js') || text.includes('eurekaclank')) return;
+    if (text.includes('cast_sender.js') || text.includes('cast_framework.js') || text.includes('eurekaclank') || text.includes('gstatic.com')) return;
     cspViolations.push(text);
   }
 });

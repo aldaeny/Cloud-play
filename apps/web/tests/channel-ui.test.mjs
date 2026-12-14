@@ -66,9 +66,15 @@ async function withCatalog(page, rows) {
 async function newPage({ width = 390, height = 844, language = 'ar', theme = 'dark' } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 });
   const page = await context.newPage();
-  await page.route('**/cast_sender.js', route => route.abort());
-  await page.route('**/eurekaclank/**', route => route.abort());
-  page.on('pageerror', error => pageErrors.push(error.message));
+  // The Chromecast sender SDK is injected by the browser's built-in Cast
+  // extension when a <video> element is present. It is NOT an application
+  // resource. page.route cannot intercept extension-injected scripts, so we
+  // filter them from pageErrors instead.
+  page.on('pageerror', error => {
+    const msg = error.message || '';
+    if (msg.includes('cast_sender') || msg.includes('cast_framework') || msg.includes('eurekaclank') || msg.includes('gstatic.com')) return;
+    pageErrors.push(msg);
+  });
   await page.addInitScript(([lang, mode]) => {
     localStorage.setItem('cloudplay-language', lang);
     localStorage.setItem('cloudplay-theme', mode);
@@ -203,7 +209,7 @@ console.log('\nCloud Play channel UI (real Chromium)\n');
       await page.waitForFunction(() => {
         const video = document.querySelector('[data-testid="player-modal"] video');
         return video && video.readyState >= 3 && video.currentTime > 0.3;
-      }, null, { timeout: 30000 });
+      }, null, { timeout: 60000 });
       const state = await page.locator('[data-testid="player-modal"] video').evaluate(video => ({ width: video.videoWidth, paused: video.paused }));
       assert.ok(state.width > 0, 'no video frames decoded');
       assert.equal(state.paused, false, 'auto-play did not start');

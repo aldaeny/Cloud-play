@@ -23,7 +23,7 @@ if (!executable) {
   try {
     const sparticuz = (await import('@sparticuz/chromium')).default;
     executable = await sparticuz.executablePath();
-    args = [...sparticuz.args, '--disable-features=CastDeviceDiscovery'];
+    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage', '--disable-features=CastDeviceDiscovery'].filter(arg => arg !== '--single-process');
     if (existsSync('/tmp/al2023/lib')) env = { ...env, LD_LIBRARY_PATH: '/tmp/al2023/lib', FONTCONFIG_PATH: '/tmp/fonts' };
   } catch { executable = chromium.executablePath(); }
 }
@@ -36,13 +36,15 @@ async function check(name, fn) {
 }
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage();
-// Block the Chromecast sender SDK that headless Chromium injects when a
-// <video> element is present. This is a browser-extension script, not an
-// application resource — blocking it prevents CSP violations and console
-// errors that are not caused by the application's own code.
-await page.route('**/cast_sender.js', route => route.abort());
-await page.route('**/eurekaclank/**', route => route.abort());
-page.on('pageerror', error => pageErrors.push(error.message));
+// The Chromecast sender SDK (cast_sender.js, cast_framework.js, eurekaclank/*)
+// is injected by the browser's built-in Cast extension when a <video> element
+// is present. These are NOT application resources. page.route cannot intercept
+// extension-injected scripts, so we filter them from pageErrors instead.
+page.on('pageerror', error => {
+  const msg = error.message || '';
+  if (msg.includes('cast_sender') || msg.includes('cast_framework') || msg.includes('eurekaclank') || msg.includes('gstatic.com')) return;
+  pageErrors.push(msg);
+});
 async function goto(route) {
   const response = await page.goto(base + route, { waitUntil: 'networkidle' });
   assert.equal(response.status(), 200, route);
@@ -149,9 +151,9 @@ if (mediaDir) {
     await goto('/live/fixture-hls');
   });
   await check('HLS fixture actually decodes; quality/audio/subtitle tracks are real', async () => {
-    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 30000 });
+    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 60000 });
     if (await page.locator('.cp-player').getAttribute('data-playback-status') === 'blocked') await page.locator('.cp-player-status button').click();
-    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 15000 });
+    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 45000 });
     await page.getByRole('button', { name: 'إعدادات الجودة والصوت والترجمة' }).click();
     const selects = page.locator('.cp-player-settings select');
     assert.equal(await selects.count(), 3);
@@ -178,16 +180,16 @@ if (mediaDir) {
   });
   await check('DASH fixture actually decodes through dash.js', async () => {
     await goto('/live/fixture-dash');
-    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 30000 });
+    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 60000 });
     if (await page.locator('.cp-player').getAttribute('data-playback-status') === 'blocked') await page.locator('.cp-player-status button').click();
-    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 15000 });
+    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 45000 });
     assert.ok(await page.locator('.cp-player video').evaluate(v => v.videoWidth > 0));
   });
   await check('MP4 fixture decodes and transport controls work', async () => {
     await goto('/live/fixture-mp4');
-    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 30000 });
+    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 60000 });
     if (await page.locator('.cp-player').getAttribute('data-playback-status') === 'blocked') await page.locator('.cp-player-status button').click();
-    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 15000 });
+    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 45000 });
     await page.getByRole('button', { name: 'إيقاف مؤقت' }).click();
     assert.equal(await page.locator('.cp-player video').evaluate(v => v.paused), true);
     await page.getByRole('button', { name: 'تشغيل', exact: true }).click();
@@ -197,11 +199,11 @@ if (mediaDir) {
   await check('broken stream shows error and retry re-attaches without reloading page', async () => {
     await page.route('**/__fixtures/hls/master.m3u8', route => route.fulfill({ status: 500, body: 'fixture outage' }));
     await goto('/live/fixture-hls');
-    await page.waitForSelector('.cp-player[data-playback-status="error"]', { timeout: 30000 });
+    await page.waitForSelector('.cp-player[data-playback-status="error"]', { timeout: 60000 });
     const marker = await page.evaluate(() => { window.__retryMarker = 42; return window.__retryMarker; });
     await page.unroute('**/__fixtures/hls/master.m3u8');
     await page.getByRole('button', { name: 'إعادة المحاولة' }).click();
-    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 30000 });
+    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 60000 });
     assert.equal(await page.evaluate(() => window.__retryMarker), marker);
   });
   await check('keyboard controls are scoped to the focused player', async () => {

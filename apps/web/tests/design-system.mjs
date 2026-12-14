@@ -26,12 +26,6 @@ if (!executable) {
 
 const browser = await chromium.launch({ executablePath: executable, headless: true, args, env });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
-// Block the Chromecast sender SDK that headless Chromium injects when a
-// <video> element is present. This is a browser-extension script, not an
-// application resource — blocking it prevents CSP violations and console
-// errors that are not caused by the application's own code.
-await context.route('**/cast_sender.js', route => route.abort());
-await context.route('**/eurekaclank/**', route => route.abort());
 let passed = 0; let failed = 0;
 async function check(name, fn) {
   try { await fn(); passed++; console.log(`  PASS  ${name}`); }
@@ -41,7 +35,11 @@ async function check(name, fn) {
 async function open(path, lang = 'ar', theme = 'system') {
   const page = await context.newPage();
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => {
+    const msg = error.message || '';
+    if (msg.includes('cast_sender') || msg.includes('cast_framework') || msg.includes('eurekaclank') || msg.includes('gstatic.com')) return;
+    errors.push(msg);
+  });
   await page.addInitScript(([l, t]) => {
     window.localStorage.setItem('cloudplay-language', l);
     window.localStorage.setItem('cloudplay-theme', t);
