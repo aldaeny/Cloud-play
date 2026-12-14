@@ -5,7 +5,9 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 COPY . .
 ENV PRISMA_REQUIRE_NATIVE=true
 RUN npm ci --no-audit --no-fund && npm run build --workspace aether-api \
- && test -n "$(find node_modules/.prisma/client -name 'libquery_engine-*.so.node' -print -quit)"
+ && test -n "$(find node_modules/.prisma/client -name 'libquery_engine-*.so.node' -print -quit)" \
+ && (node -e "require.resolve('@nestjs/platform-express',{paths:['/app','/app/apps/api']})" 2>/dev/null \
+ || npm install @nestjs/platform-express --no-save --no-audit --no-fund)
 
 FROM node:22-bookworm-slim AS runtime
 ARG CLOUDPLAY_RELEASE

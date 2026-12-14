@@ -29,6 +29,12 @@ try{
   try{run(['run','--rm','--network',network,...envArgs,'-e','DATABASE_URL='+unreachableDbUrl,image]);dbExited=false;}
   catch(e){dbExited=true;dbOutput=String(e.stderr||'')+String(e.stdout||'');}
   console.log('::notice title=Docker unreachable DB output::'+JSON.stringify({exited:dbExited,output:dbOutput.slice(0,1500)}));
+  if(dbOutput.includes('No driver (HTTP)')||dbOutput.includes('platform-express')){
+   let diag='';
+   try{diag=run(['run','--rm',image,'node','-e',"const fs=require('fs');const out=[];for(const b of ['/app/node_modules/@nestjs','/app/apps/api/node_modules/@nestjs']){try{out.push(b+':'+fs.readdirSync(b).join(','))}catch(e){out.push(b+':MISSING')}}try{const r=require('module').createRequire('/app/apps/api/dist/main.js');out.push('resolve:'+r.resolve('@nestjs/platform-express'))}catch(e){out.push('resolve:FAILED '+e.message)}console.log(out.join('|||'))"]);}
+   catch(e2){diag=String(e2.stderr||e2.stdout||'');}
+   console.log('::error title=Docker platform-express diagnostic::'+diag.slice(0,1500));
+  }
   assert.ok(dbExited,'container must exit non-zero when database is unreachable');
   assert.match(dbOutput,/P1\d{3}|database server|ECONNREFUSED|Connection refused|PrismaClient|Timed out/i,'unreachable DB output must indicate connection failure: '+dbOutput.slice(0,300));
  }

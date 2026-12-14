@@ -110,8 +110,12 @@ try {
   assert.equal((await owner.requireOwner({ headers: { authorization: bearer } })).userId, user.id);
   process.env.XTREAM_OWNER_USER_IDS = otherUser;
   await assert.rejects(owner.requireOwner({ headers: { authorization: bearer } }), error => error.code === 'NOT_AUTHORIZED');
-  // Reset owner IDs to the test user before playback so any Next.js route
-  // that calls requireOwner (e.g. /api/xtream/session) admits the session.
+  // Restore FREE_ACCESS and owner IDs before the playback test.
+  // FREE_ACCESS='false' activates the NestJS entitlement/external-playback
+  // paid-mode guards (external-playback-session.service.ts, entitlement.service.ts)
+  // which reject session creation with 403. The playback test uses cookie-based
+  // auth, not requireOwner, so FREE_ACCESS must be restored to its original value.
+  if(oldFreeAccess===undefined)delete process.env.FREE_ACCESS;else process.env.FREE_ACCESS=oldFreeAccess;
   process.env.XTREAM_OWNER_USER_IDS = user.id;
   const {testProtectedAuthPlayback}=await import('./test-protected-auth-playback.mjs');
   const playbackSession=JSON.parse(process.env.AUTH_PLAYBACK_SESSION);
