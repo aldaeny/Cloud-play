@@ -92,8 +92,9 @@ jobs:
               echo "::endgroup::"
             else
               echo "::endgroup::"
-              tail_lines=$(tail -50 "$log_file" 2>/dev/null | tr '\n' ' ' | tr -d '\r' | head -c 800)
-              echo "::error title=Browser regression ($label)::test '$label' failed. Last output: $tail_lines"
+              fail_lines=$(grep -i 'FAIL' "$log_file" 2>/dev/null | head -10 | tr '\n' ' | ' | tr -d '\r' | head -c 2000)
+              summary_line=$(tail -5 "$log_file" 2>/dev/null | grep -iE 'passed.*failed|failed' | tail -1 | tr -d '\r')
+              echo "::error title=Browser regression ($label)::test '$label' failed. FAIL lines: $fail_lines Summary: $summary_line"
               step17_failed=1
             fi
           done
