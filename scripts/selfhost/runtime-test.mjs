@@ -40,6 +40,16 @@ try {
       }
     }
   }
+  // Patch baseline cli.mjs: split minio build from Node app builds to avoid
+  // parallel build memory pressure (minio Go compilation is memory-intensive).
+  {
+    const f=path.join(baselineRoot,'scripts/selfhost/cli.mjs');
+    if(existsSync(f)){let c=readFileSync(f,'utf8');
+      c=c.replace(/compose\(\['build','api','worker-media','web','admin','tools','minio'\]\);/g,"compose(['build','minio']);\n    compose(['build','api','worker-media','web','admin','tools']);");
+      writeFileSync(f,c);
+      console.log('Patched baseline cli.mjs: split minio build');
+    }
+  }
   run(process.execPath,['scripts/selfhost/init.mjs'],{cwd:baselineRoot});
   let config=readFileSync(path.join(baselineRoot,'.env'),'utf8');config=/^VOD_DELIVERY_ENABLED=/m.test(config)?config.replace(/^VOD_DELIVERY_ENABLED=.*$/m,'VOD_DELIVERY_ENABLED="true"'):config+'\nVOD_DELIVERY_ENABLED="true"\n';writeFileSync(path.join(baselineRoot,'.env'),config);
   const priorCli=(action,extra=[])=>run(process.execPath,['scripts/selfhost/cli.mjs',action,source,baselineRelease,...extra],{cwd:baselineRoot,env:{...env,SELFHOST_RELEASE:baselineRelease}});

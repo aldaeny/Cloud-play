@@ -11,7 +11,6 @@ FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder --chown=node:node /app/apps/admin/.next ./apps/admin/.next
-COPY --from=builder --chown=node:node /app/apps/admin/public ./apps/admin/public
 COPY --from=builder --chown=node:node /app/apps/admin/package.json ./apps/admin/package.json
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/package.json ./package.json
