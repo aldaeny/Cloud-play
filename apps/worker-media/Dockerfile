@@ -4,7 +4,8 @@ LABEL org.opencontainers.image.revision=$CLOUDPLAY_RELEASE
 WORKDIR /app
 RUN apk add --no-cache ffmpeg openssl
 COPY . .
-RUN npm ci && npm run prisma:generate -w apps/api && npm run build -w apps/worker-media
+RUN npm ci && npm run prisma:generate -w apps/api && npm run build -w apps/worker-media \
+ && ln -sfn ../../apps/api/node_modules/@nestjs/config node_modules/@nestjs/config
 FROM node:22-alpine AS runtime
 RUN apk add --no-cache ffmpeg openssl
 WORKDIR /app
