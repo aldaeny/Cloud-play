@@ -58,7 +58,8 @@ try {
     }
   }
   run(process.execPath,['scripts/selfhost/init.mjs'],{cwd:baselineRoot});
-  currentStep='baseline-env';config=/^VOD_DELIVERY_ENABLED=/m.test(config)?config.replace(/^VOD_DELIVERY_ENABLED=.*$/m,'VOD_DELIVERY_ENABLED="true"'):config+'\nVOD_DELIVERY_ENABLED="true"\n';writeFileSync(path.join(baselineRoot,'.env'),config);
+  currentStep='baseline-env';
+  let config=readFileSync(path.join(baselineRoot,'.env'),'utf8');config=/^VOD_DELIVERY_ENABLED=/m.test(config)?config.replace(/^VOD_DELIVERY_ENABLED=.*$/m,'VOD_DELIVERY_ENABLED="true"'):config+'\nVOD_DELIVERY_ENABLED="true"\n';writeFileSync(path.join(baselineRoot,'.env'),config);
   const priorCli=(action,extra=[])=>run(process.execPath,['scripts/selfhost/cli.mjs',action,source,baselineRelease,...extra],{cwd:baselineRoot,env:{...env,SELFHOST_RELEASE:baselineRelease}});
   currentStep='baseline-install';
   console.log(priorCli('install'));
