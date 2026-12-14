@@ -8,6 +8,8 @@ RUN npm ci && npm run prisma:generate -w apps/api && npm run build -w apps/worke
  && ln -sfn ../../apps/api/node_modules/@nestjs/config node_modules/@nestjs/config \
  && ln -sfn ../../apps/api/node_modules/@nestjs/platform-express node_modules/@nestjs/platform-express
 FROM node:22-alpine AS runtime
+ARG CLOUDPLAY_RELEASE
+LABEL org.opencontainers.image.revision=$CLOUDPLAY_RELEASE
 RUN apk add --no-cache ffmpeg openssl
 WORKDIR /app
 ENV NODE_ENV=production

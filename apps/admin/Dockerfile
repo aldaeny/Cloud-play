@@ -7,7 +7,8 @@ COPY . .
 RUN npm ci --no-audit --no-fund && npm run build -w apps/admin
 
 FROM node:22-alpine AS runtime
-
+ARG CLOUDPLAY_RELEASE
+LABEL org.opencontainers.image.revision=$CLOUDPLAY_RELEASE
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder --chown=node:node /app/apps/admin/.next ./apps/admin/.next
