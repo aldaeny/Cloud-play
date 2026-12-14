@@ -90,7 +90,7 @@ jobs:
               echo "::endgroup::"
             else
               echo "::endgroup::"
-              tail_lines=$(tail -30 "$log_file" 2>/dev/null | tr '\n' ' ' | sed 's/[^a-zA-Z0-9 :._-]//g' | head -c 500)
+              tail_lines=$(tail -50 "$log_file" 2>/dev/null | tr '\n' ' ' | sed 's/[^a-zA-Z0-9 :._-]//g' | head -c 800)
               echo "::error title=Browser regression ($label)::test '$label' failed. Last output: $tail_lines"
               step17_failed=1
             fi
