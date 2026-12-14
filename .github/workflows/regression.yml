@@ -85,11 +85,13 @@ jobs:
             label="${entry%%|*}"
             cmd="${entry#*|}"
             echo "::group::Running $label"
-            if eval "$cmd"; then
+            log_file="/tmp/${label//[:.]/_}.log"
+            if eval "$cmd" 2>&1 | tee "$log_file"; then
               echo "::endgroup::"
             else
               echo "::endgroup::"
-              echo "::error title=Browser regression ($label)::test '$label' exited with non-zero status"
+              tail_lines=$(tail -15 "$log_file" 2>/dev/null | tr '\n' ' ' | sed 's/[^a-zA-Z0-9 :._-]//g' | head -c 350)
+              echo "::error title=Browser regression ($label)::test '$label' failed. Last output: $tail_lines"
               step17_failed=1
             fi
           done
