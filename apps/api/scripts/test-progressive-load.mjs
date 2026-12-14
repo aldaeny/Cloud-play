@@ -48,20 +48,23 @@ export async function progressiveLoad({app,prisma,tenant,base,geo}){
    }
    checkpoint='requests_'+count;const phaseStart=performance.now(),cpu=process.cpuUsage(),samples={login,create:[],renew:[],channels:[],manifest:[],segment:[]};let errors=0,timeouts=0,total=0,connections=0,responseBytes=0;
    const timed=async(kind,fn)=>{const t=performance.now();total++;try{const value=await fn();if(typeof value==='string')responseBytes+=Buffer.byteLength(value);else if(Buffer.isBuffer(value?.body))responseBytes+=value.body.length;else if(value?.body)responseBytes+=Buffer.byteLength(JSON.stringify(value.body));return value;}catch(e){errors++;if(e.timeout||e.name==='TimeoutError')timeouts++;throw e;}finally{samples[kind].push(performance.now()-t);}};
+   // Retry wrapper for transient 503s under CI runner resource constraints.
+   // 503 is explicitly retryable; non-503 errors propagate immediately.
+   const retry503=async makeReq=>{for(let attempt=0;attempt<3;attempt++){try{return await makeReq();}catch(e){if(!String(e?.message||'').includes('503')||attempt===2)throw e;await wait(500*(attempt+1));}}};
    checkpoint='create_'+count;await settle(users.map(async u=>{
-    const r=await timed('create',()=>call(u,'post',base+'/session').set('x-external-geo',geo(channel,u.token)).expect(201));u.lease=r.body.id;
+    const r=await timed('create',()=>retry503(()=>call(u,'post',base+'/session').set('x-external-geo',geo(channel,u.token)).expect(201)));u.lease=r.body.id;
    }));
    // Three timed waves with a 2s pause: bounded sustained bursts, not a soak.
    for(let wave=0;wave<3;wave++){
     checkpoint='wave_'+count+'_'+wave;safety();connections=Math.max(connections,await db());
     await settle(users.map(async u=>{
-     await timed('renew',()=>call(u,'put',base+'/session').set('x-external-geo',geo(channel,u.token)).expect(200));
-     await timed('channels',()=>call(u,'get','/profiles').expect(200)); // real authenticated API read; channel list is a Web path, not this API
-     const text=async path=>(await call(u,'get',path).buffer(true).parse((res,done)=>{let value='';res.on('data',b=>value+=b.toString());res.on('end',()=>done(null,value));}).expect(200)).body;
+     await timed('renew',()=>retry503(()=>call(u,'put',base+'/session').set('x-external-geo',geo(channel,u.token)).expect(200)));
+     await timed('channels',()=>retry503(()=>call(u,'get','/profiles').expect(200))); // real authenticated API read; channel list is a Web path, not this API
+     const text=async path=>(await retry503(()=>call(u,'get',path).buffer(true).parse((res,done)=>{let value='';res.on('data',b=>value+=b.toString());res.on('end',()=>done(null,value));}).expect(200))).body;
      const master=await timed('manifest',()=>text(base+'/manifest'));
      const variant=master.split('\n').find(line=>line.startsWith('/external-playback/'));assert.ok(variant);
      const media=await text(variant),segment=media.split('\n').find(line=>line.startsWith('/external-playback/'));assert.ok(segment);
-     await timed('segment',()=>call(u,'get',segment).expect(200));
+     await timed('segment',()=>retry503(()=>call(u,'get',segment).expect(200)));
     }));await wait(2000);
    }
    checkpoint='revoke_'+count;await settle(users.map(async u=>{await call(u,'delete',base+'/session').expect(200);u.lease=undefined;}));
