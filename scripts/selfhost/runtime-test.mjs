@@ -26,15 +26,17 @@ try {
   run('git',['worktree','add','--detach',baselineRoot,baselineRelease]);baselineAdded=true;
   // Patch baseline Dockerfiles: npm prune --omit=dev drops workspace-scoped
   // production deps (@nestjs/platform-express at apps/api/node_modules/).
-  // Remove the prune step and add the root symlink so the baseline image builds.
+  // Replace prune with symlink (API) or no-op (web/admin) so baseline images build.
   for(const df of ['apps/api/Dockerfile','apps/web/Dockerfile','apps/admin/Dockerfile']){
     const f=path.join(baselineRoot,df);
     if(existsSync(f)){let c=readFileSync(f,'utf8');
       if(c.includes('npm prune --omit=dev')){
-        c=c.replace(/\s*&&\s*npm prune --omit=dev[^\n]*/g,'');
-        if(df==='apps/api/Dockerfile'&&!c.includes('ln -sfn'))
-          c=c.replace(/(test -n .*libquery_engine[^\n]*)/, '$1 \\\n && ln -sfn ../../apps/api/node_modules/@nestjs/platform-express node_modules/@nestjs/platform-express');
+        if(df==='apps/api/Dockerfile')
+          c=c.replace(/npm prune --omit=dev[^\n]*/g,'ln -sfn ../../apps/api/node_modules/@nestjs/platform-express node_modules/@nestjs/platform-express');
+        else
+          c=c.replace(/npm prune --omit=dev[^\n]*/g,'true');
         writeFileSync(f,c);
+        console.log('Patched baseline '+df+': replaced npm prune');
       }
     }
   }
