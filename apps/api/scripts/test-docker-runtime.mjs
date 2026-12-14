@@ -31,9 +31,9 @@ try{
   console.log('::notice title=Docker unreachable DB output::'+JSON.stringify({exited:dbExited,output:dbOutput.slice(0,1500)}));
   if(dbOutput.includes('No driver (HTTP)')||dbOutput.includes('platform-express')){
    let diag='';
-   try{diag=run(['run','--rm',image,'node','-e',"const fs=require('fs');const out=[];for(const b of ['/app/node_modules/@nestjs','/app/apps/api/node_modules/@nestjs']){try{out.push(b+':'+fs.readdirSync(b).join(','))}catch(e){out.push(b+':MISSING')}}try{const r=require('module').createRequire('/app/apps/api/dist/main.js');out.push('resolve:'+r.resolve('@nestjs/platform-express'))}catch(e){out.push('resolve:FAILED '+e.message)}console.log(out.join('|||'))"]);}
+   try{diag=run(['run','--rm',image,'node','-e',"const path=require('path');const mod=require('module');const corePath=require.resolve('@nestjs/core',{paths:['/app']});const coreDir=path.dirname(corePath);const r=mod.createRequire(coreDir);try{const pe=r('@nestjs/platform-express');console.log('LOADED:ExpressAdapter='+typeof pe.ExpressAdapter)}catch(e){console.log('FAILED:'+e.message);const fs=require('fs');const idx='/app/apps/api/node_modules/@nestjs/platform-express/index.js';if(fs.existsSync(idx)){const src=fs.readFileSync(idx,'utf8');const reqs=[...src.matchAll(/require\\(['\"]([^'\"]+)['\"]\\)/g)].map(m=>m[1]);console.log('requires:'+reqs.join(','));for(const q of reqs){try{r(q);console.log(q+':OK')}catch(e2){console.log(q+':FAIL:'+e2.message.slice(0,200))}}}}"]);}
    catch(e2){diag=String(e2.stderr||e2.stdout||'');}
-   console.log('::error title=Docker platform-express diagnostic::'+diag.slice(0,1500));
+   console.log('::error title=Docker platform-express diagnostic::'+diag.slice(0,2000));
   }
   assert.ok(dbExited,'container must exit non-zero when database is unreachable');
   assert.match(dbOutput,/P1\d{3}|database server|ECONNREFUSED|Connection refused|PrismaClient|Timed out/i,'unreachable DB output must indicate connection failure: '+dbOutput.slice(0,300));
