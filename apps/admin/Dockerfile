@@ -7,7 +7,7 @@ COPY . .
 RUN npm ci --no-audit --no-fund && npm run build -w apps/admin
 
 FROM node:22-alpine AS runtime
-RUN addgroup -S node && adduser -S node -G node
+
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder --chown=node:node /app/apps/admin/.next ./apps/admin/.next
