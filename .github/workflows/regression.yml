@@ -46,6 +46,8 @@ jobs:
       - name: Actual isolated HTTPS health transport and certificate rejection
         run: node apps/api/scripts/test-external-tls.mjs
       - name: Install isolated browser and original media fixture tooling
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node scripts/fixture-tool-step.mjs browser_install node scripts/install-ci-browser.mjs
           node scripts/fixture-tool-step.mjs ffmpeg_install bash scripts/install-ci-ffmpeg.sh
