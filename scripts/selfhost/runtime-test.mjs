@@ -43,7 +43,9 @@ try {
   run(process.execPath,['scripts/selfhost/init.mjs'],{cwd:baselineRoot});
   let config=readFileSync(path.join(baselineRoot,'.env'),'utf8');config=/^VOD_DELIVERY_ENABLED=/m.test(config)?config.replace(/^VOD_DELIVERY_ENABLED=.*$/m,'VOD_DELIVERY_ENABLED="true"'):config+'\nVOD_DELIVERY_ENABLED="true"\n';writeFileSync(path.join(baselineRoot,'.env'),config);
   const priorCli=(action,extra=[])=>run(process.execPath,['scripts/selfhost/cli.mjs',action,source,baselineRelease,...extra],{cwd:baselineRoot,env:{...env,SELFHOST_RELEASE:baselineRelease}});
+  console.log('=== BASELINE INSTALL START ===');
   console.log(priorCli('install'));
+  console.log('=== BASELINE INSTALL COMPLETE ===');
   console.log(priorCli('health'));
   console.log(priorCli('backup',[priorArchive]));
   cpSync(path.join(baselineRoot,'.env'),'.env');ownedEnv=true;
@@ -139,6 +141,8 @@ try {
   // Sanitized error context: filter for diagnostic lines, never URLs/tokens.
   const errLines=text.split('\n').filter(l=>/error|ERROR|fail|FAIL|cancel|CANCELED|cannot|not found|No driver|platform-express|unhealthy|exited|service did not/i.test(l)).slice(-25);
   if(errLines.length)console.error('::error title=Selfhost error context::'+errLines.join(' | ').slice(0,2000));
+  // Full error text (already redacted by cli.mjs) for complete diagnosis
+  console.error('::error title=Selfhost full error tail::'+text.slice(-3000).replaceAll('\n',' | '));
   throw error;
 } finally {
   // Only resources created under these explicit disposable fixture projects.
