@@ -38,7 +38,10 @@ async function bootstrap() {
 
   // Global API prefix. Xtream/IPTV consumer endpoints (player_api.php, get.php,
   // xmltv.php, /iptv/stream, /iptv/segment) sit at the server root so IPTV
-  // clients can point at them like a real Xtream panel.
+  // clients can point at them like a real Xtream panel. Playback routes are
+  // also excluded — the VOD delivery service generates signed URLs at
+  // /playback/sessions/... (no /api/ prefix) and the web VOD bridge calls
+  // these paths directly for internal API-to-API proxying.
   app.setGlobalPrefix('api', {
     exclude: [
       { path: 'player_api.php', method: RequestMethod.ALL },
@@ -46,6 +49,7 @@ async function bootstrap() {
       { path: 'xmltv.php', method: RequestMethod.ALL },
       { path: 'iptv/stream/(.*)', method: RequestMethod.ALL },
       { path: 'iptv/segment/(.*)', method: RequestMethod.ALL },
+      { path: 'playback/(.*)', method: RequestMethod.ALL },
     ],
   });
 

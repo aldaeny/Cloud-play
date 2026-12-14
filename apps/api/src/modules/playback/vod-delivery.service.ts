@@ -41,7 +41,7 @@ export class VodDeliveryService {
   private sign(sessionId:string,relative:string,expiry:number) {
     const payload=Buffer.from(relative).toString('base64url');
     const sig=createHmac('sha256',this.key()).update(`${sessionId}:${payload}:${expiry}`).digest('base64url');
-    return `/api/playback/sessions/${sessionId}/media?resource=${payload}&expires=${expiry}&signature=${sig}`;
+    return `/playback/sessions/${sessionId}/media?resource=${payload}&expires=${expiry}&signature=${sig}`;
   }
   async create(userId:string,profileId:string,deviceId:string,titleId:string,episodeId:string|undefined,req:Request) {
     const context=await this.context(userId,titleId,req);

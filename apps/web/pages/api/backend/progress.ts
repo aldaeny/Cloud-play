@@ -19,7 +19,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     if (req.method === 'GET') {
-      const r = await fetch(`${API_URL}/api/playback/me/progress`, {
+      const r = await fetch(`${API_URL}/playback/me/progress`, {
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(10000),
         redirect: 'error',
@@ -34,7 +34,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!body.titleId || body.positionSec === undefined) {
         return res.status(400).json({ error: 'TITLE_ID_AND_POSITION_REQUIRED' });
       }
-      const r = await fetch(`${API_URL}/api/playback/me/progress`, {
+      const r = await fetch(`${API_URL}/playback/me/progress`, {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
