@@ -24,6 +24,20 @@ try {
   // Detached, disposable historical source fixture only; never switches the working branch.
   run('git',['fetch','origin',baselineRelease]);
   run('git',['worktree','add','--detach',baselineRoot,baselineRelease]);baselineAdded=true;
+  // Patch baseline Dockerfiles: npm prune --omit=dev drops workspace-scoped
+  // production deps (@nestjs/platform-express at apps/api/node_modules/).
+  // Remove the prune step and add the root symlink so the baseline image builds.
+  for(const df of ['apps/api/Dockerfile','apps/web/Dockerfile','apps/admin/Dockerfile']){
+    const f=path.join(baselineRoot,df);
+    if(existsSync(f)){let c=readFileSync(f,'utf8');
+      if(c.includes('npm prune --omit=dev')){
+        c=c.replace(/\s*&&\s*npm prune --omit=dev[^\n]*/g,'');
+        if(df==='apps/api/Dockerfile'&&!c.includes('ln -sfn'))
+          c=c.replace(/(test -n .*libquery_engine[^\n]*)/, '$1 \\\n && ln -sfn ../../apps/api/node_modules/@nestjs/platform-express node_modules/@nestjs/platform-express');
+        writeFileSync(f,c);
+      }
+    }
+  }
   run(process.execPath,['scripts/selfhost/init.mjs'],{cwd:baselineRoot});
   let config=readFileSync(path.join(baselineRoot,'.env'),'utf8');config=/^VOD_DELIVERY_ENABLED=/m.test(config)?config.replace(/^VOD_DELIVERY_ENABLED=.*$/m,'VOD_DELIVERY_ENABLED="true"'):config+'\nVOD_DELIVERY_ENABLED="true"\n';writeFileSync(path.join(baselineRoot,'.env'),config);
   const priorCli=(action,extra=[])=>run(process.execPath,['scripts/selfhost/cli.mjs',action,source,baselineRelease,...extra],{cwd:baselineRoot,env:{...env,SELFHOST_RELEASE:baselineRelease}});

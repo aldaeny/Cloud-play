@@ -8,8 +8,7 @@ WORKDIR /app
 COPY . .
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
 ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
-RUN npm ci --no-audit --no-fund && npm run build -w apps/web && \
-    npm prune --omit=dev --no-audit --no-fund
+RUN npm ci --no-audit --no-fund && npm run build -w apps/web
 
 FROM node:22-alpine AS runtime
 RUN addgroup -S node && adduser -S node -G node
