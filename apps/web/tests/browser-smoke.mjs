@@ -154,7 +154,7 @@ if (mediaDir) {
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 60000 });
     if (await page.locator('.cp-player').getAttribute('data-playback-status') === 'blocked') await page.locator('.cp-player-status button').click();
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 45000 });
-    await page.getByRole('button', { name: 'إعدادات الجودة والصوت والترجمة' }).click();
+    await page.getByRole('button', { name: 'إعدادات المشغّل' }).click();
     const selects = page.locator('.cp-player-settings select');
     assert.equal(await selects.count(), 3);
     assert.equal(await selects.nth(0).locator('option').count(), 3);

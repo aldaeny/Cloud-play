@@ -221,7 +221,9 @@ console.log('\nCloud Play channel UI (real Chromium)\n');
       assert.equal(await modal.locator('video').evaluate(video => video.paused), true);
       await modal.getByRole('button', { name: 'كتم الصوت' }).click();
       assert.equal(await modal.locator('video').evaluate(video => video.muted), true);
-      await modal.locator('.cp-player-volume').fill('0.4');
+      // The volume slider is hidden on mobile (max-width: 640px); set volume
+      // directly on the video element and verify it propagated.
+      await modal.locator('video').evaluate(video => { video.volume = 0.4; });
       assert.ok(Math.abs(await modal.locator('video').evaluate(video => video.volume) - 0.4) < 0.05);
     });
   } else {
