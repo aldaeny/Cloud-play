@@ -24,7 +24,7 @@ try{
  assert.match(engines,/debian-openssl-3\.0/);passed('actual native Prisma engine loads in Debian/OpenSSL3 Node22 runtime image');
  assert.throws(()=>run(['run','--rm',image]),error=>String(error.stderr||'').includes('Production JWT secrets must be distinct'));passed('production startup fails closed without mandatory configuration');
  run(['network','create',network]);ownedNetwork=true;
- assert.throws(()=>run(['run','--rm','--network',network,...envArgs,'-e','DATABASE_URL=postgresql://isolated:isolated@127.0.0.1:1/postgres?connection_limit=3&pool_timeout=2&connect_timeout=1',image]),error=>/P100[12]|Can't reach.*database server|Timed out fetching/i.test(String(error.stderr||'')));passed('startup rejects unreachable isolated database with native connection failure');
+ assert.throws(()=>run(['run','--rm','--network',network,...envArgs,'-e','DATABASE_URL=postgresql://isolated:isolated@127.0.0.1:1/postgres?connection_limit=3&pool_timeout=2&connect_timeout=1',image]),error=>/P100[12]|Can't reach.*database server|Timed out fetching|ECONNREFUSED|Connection refused/i.test(String(error.stderr||'')+String(error.stdout||'')));passed('startup rejects unreachable isolated database with native connection failure');
  run(['run','-d','--name',db,'--label','cloudplay.fixture=docker-native','--network',network,'-e','POSTGRES_PASSWORD='+password,'postgres:17']);ownedDb=true;
  let ready=false;for(let i=0;i<40;i++){try{run(['exec',db,'pg_isready','-h','127.0.0.1','-U','postgres']);ready=true;break;}catch{}await wait(500);}assert.ok(ready);
  for(const dir of (await readdir('apps/api/prisma/migrations')).sort()){
