@@ -11,7 +11,7 @@ RUN npm ci --no-audit --no-fund && npm run build --workspace aether-api \
  # @nestjs/platform-express at runtime, resolving from its own location
  # (root node_modules/@nestjs/core/) — which cannot find the package. Create a
  # root symlink so the dynamic import resolves correctly.
- && ln -sfn ../apps/api/node_modules/@nestjs/platform-express node_modules/@nestjs/platform-express
+ && ln -sfn ../../apps/api/node_modules/@nestjs/platform-express node_modules/@nestjs/platform-express
 
 FROM node:22-bookworm-slim AS runtime
 ARG CLOUDPLAY_RELEASE
