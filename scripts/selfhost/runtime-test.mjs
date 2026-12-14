@@ -136,6 +136,9 @@ try {
   const text=String(error.stderr||'')+' '+String(error.stdout||'');
   const known=['Cannot find module','unhealthy','permission denied','unknown flag','service did not complete','port is already allocated','MIGRATIONS_FAILED','BOOTSTRAP_REQUIRES_EMPTY','Build release must equal'];
   console.error('::error title=Selfhost package runtime::'+known.filter(s=>text.toLowerCase().includes(s.toLowerCase())).join(',')+' step failed; no secret values exported');
+  // Sanitized error context: filter for diagnostic lines, never URLs/tokens.
+  const errLines=text.split('\n').filter(l=>/error|ERROR|fail|FAIL|cancel|CANCELED|cannot|not found|No driver|platform-express|unhealthy|exited|service did not/i.test(l)).slice(-25);
+  if(errLines.length)console.error('::error title=Selfhost error context::'+errLines.join(' | ').slice(0,2000));
   throw error;
 } finally {
   // Only resources created under these explicit disposable fixture projects.
