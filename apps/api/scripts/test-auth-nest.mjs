@@ -26,7 +26,7 @@ const tls = createServer({ key: await readFile(path.join(process.env.AUTH_FIXTUR
     res.writeHead(upstream.status, { 'content-type': 'application/json' }); res.end(await upstream.text());
   } catch { res.writeHead(503); res.end('{}'); }
 });
-let app;
+let app;let oldFreeAccess;
 try {
   await new Promise(resolve => tls.listen(9443, '127.0.0.1', resolve));
   process.env.DATABASE_URL = db; process.env.SUPABASE_URL = 'https://127.0.0.1:9443';
@@ -98,6 +98,9 @@ try {
   const ownerDir=path.resolve(process.env.AUTH_FIXTURE_CERT_DIR,'owner-compiled');
   execFileSync(process.execPath,['node_modules/typescript/bin/tsc',ownerSource,'--outDir',ownerDir,'--module','commonjs','--target','es2022','--esModuleInterop','--skipLibCheck','--strict'],{stdio:'pipe'});
   const owner = require(path.join(ownerDir,'xtream-access.js'));
+  // requireOwner returns a public viewer unless FREE_ACCESS is explicitly 'false'.
+  // The isolated owner-ID ACL assertions below require the gated path.
+  oldFreeAccess=process.env.FREE_ACCESS;process.env.FREE_ACCESS='false';
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://127.0.0.1:9443';
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'isolated-gateway-fixture';
   process.env.XTREAM_OWNER_EMAILS = user.email;
@@ -113,5 +116,6 @@ try {
   assert.equal(await testProtectedAuthPlayback({app,prisma,tenant,userId:user.id,session:playbackSession,certDir:process.env.AUTH_FIXTURE_CERT_DIR,refreshToken:playbackSession.refresh_token,otherSessionToken:access}),13);
   console.log('PASS actual Nest native Prisma Supabase identity: own create/read, forged body ignored, cross-user/cross-tenant update/delete denied, disabled/expired/forged/malformed rejected');
 } finally {
+  if(oldFreeAccess===undefined)delete process.env.FREE_ACCESS;else process.env.FREE_ACCESS=oldFreeAccess;
   await app?.close(); tls.closeAllConnections(); await new Promise(resolve => tls.close(resolve)); await pool.end();
 }
