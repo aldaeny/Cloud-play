@@ -99,12 +99,12 @@ try {
   const localConfig=parseEnvironment(readFileSync('.env','utf8'));
   const signedGeo=()=>{const value=Buffer.from(JSON.stringify({channelId:`vod:${demo.titleId}`,tokenHash:createHash('sha256').update(access).digest('hex'),country:'IQ',platform:'web',issuedAt:Date.now(),expiresAt:Date.now()+30000,nonce:randomUUID()})).toString('base64url');return value+'.'+createHmac('sha256',localConfig.EXTERNAL_GEO_SIGNING_KEY).update(value).digest('base64url');};
   const vodHeaders=()=>({Authorization:`Bearer ${access}`,'Content-Type':'application/json','x-external-geo':signedGeo()});
-  const created=apiFetch(source,{url:'http://127.0.0.1:3000/playback/sessions',method:'POST',headers:vodHeaders(),body:{titleId:demo.titleId,profileId:demo.profileId,deviceId:demo.deviceId}});
+  const created=apiFetch(source,{url:'http://127.0.0.1:3000/api/playback/sessions',method:'POST',headers:vodHeaders(),body:{titleId:demo.titleId,profileId:demo.profileId,deviceId:demo.deviceId}});
   assert.equal(created.status,201);
   const session=JSON.parse(created.text);
   const vodManifest=apiFetch(source,{url:'http://127.0.0.1:3000'+session.manifestUrl,headers:vodHeaders()});
   assert.equal(vodManifest.status,200);
-  const segmentPath=vodManifest.text.split('\n').find(s=>s.startsWith('/playback/'));
+  const segmentPath=vodManifest.text.split('\n').find(s=>s.startsWith('/api/playback/'));
   assert.ok(segmentPath);
   const actualSegment=apiFetch(source,{url:'http://127.0.0.1:3000'+segmentPath,headers:vodHeaders()});
   assert.equal(actualSegment.status,200);assert.ok(actualSegment.length>188);
