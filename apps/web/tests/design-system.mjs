@@ -13,19 +13,25 @@ import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:3001';
 let executable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '';
-let args = [];
+let args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'];
 let env = { ...process.env };
 if (!executable) {
   try {
     const sparticuz = (await import('@sparticuz/chromium')).default;
     executable = await sparticuz.executablePath();
-    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage'].filter(arg => arg !== '--single-process');
+    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'].filter(arg => arg !== '--single-process');
     if (existsSync('/tmp/al2023/lib')) env = { ...env, LD_LIBRARY_PATH: '/tmp/al2023/lib', FONTCONFIG_PATH: '/tmp/fonts' };
   } catch { executable = chromium.executablePath(); }
 }
 
 const browser = await chromium.launch({ executablePath: executable, headless: true, args, env });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+// Block the Chromecast sender SDK that headless Chromium injects when a
+// <video> element is present. This is a browser-extension script, not an
+// application resource — blocking it prevents CSP violations and console
+// errors that are not caused by the application's own code.
+await context.route('**/cast_sender.js', route => route.abort());
+await context.route('**/eurekaclank/**', route => route.abort());
 let passed = 0; let failed = 0;
 async function check(name, fn) {
   try { await fn(); passed++; console.log(`  PASS  ${name}`); }

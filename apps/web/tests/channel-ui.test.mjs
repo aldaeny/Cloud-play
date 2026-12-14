@@ -16,14 +16,14 @@ import { chromium } from 'playwright-core';
 const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
 const mediaDir = process.env.MEDIA_FIXTURES || '';
 let executable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '';
-let args = [];
+let args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'];
 let env = { ...process.env };
 if (!executable) {
   try {
     const sparticuz = (await import('@sparticuz/chromium')).default;
     executable = await sparticuz.executablePath();
     // `--single-process` crashes Chromium when a second context is opened.
-    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage'].filter(arg => arg !== '--single-process');
+    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'].filter(arg => arg !== '--single-process');
     if (existsSync('/tmp/al2023/lib')) env = { ...env, LD_LIBRARY_PATH: '/tmp/al2023/lib', FONTCONFIG_PATH: '/tmp/fonts' };
   } catch { executable = chromium.executablePath(); }
 }
@@ -66,6 +66,8 @@ async function withCatalog(page, rows) {
 async function newPage({ width = 390, height = 844, language = 'ar', theme = 'dark' } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 });
   const page = await context.newPage();
+  await page.route('**/cast_sender.js', route => route.abort());
+  await page.route('**/eurekaclank/**', route => route.abort());
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.addInitScript(([lang, mode]) => {
     localStorage.setItem('cloudplay-language', lang);

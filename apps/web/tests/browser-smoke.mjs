@@ -17,13 +17,13 @@ import { chromium } from 'playwright-core';
 const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
 const mediaDir = process.env.MEDIA_FIXTURES || '';
 let executable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '';
-let args = [];
+let args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'];
 let env = { ...process.env };
 if (!executable) {
   try {
     const sparticuz = (await import('@sparticuz/chromium')).default;
     executable = await sparticuz.executablePath();
-    args = sparticuz.args;
+    args = [...sparticuz.args, '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'];
     if (existsSync('/tmp/al2023/lib')) env = { ...env, LD_LIBRARY_PATH: '/tmp/al2023/lib', FONTCONFIG_PATH: '/tmp/fonts' };
   } catch { executable = chromium.executablePath(); }
 }
@@ -36,6 +36,12 @@ async function check(name, fn) {
 }
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage();
+// Block the Chromecast sender SDK that headless Chromium injects when a
+// <video> element is present. This is a browser-extension script, not an
+// application resource — blocking it prevents CSP violations and console
+// errors that are not caused by the application's own code.
+await page.route('**/cast_sender.js', route => route.abort());
+await page.route('**/eurekaclank/**', route => route.abort());
 page.on('pageerror', error => pageErrors.push(error.message));
 async function goto(route) {
   const response = await page.goto(base + route, { waitUntil: 'networkidle' });

@@ -17,13 +17,13 @@ import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
 let executable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '';
-let args = [];
+let args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'];
 let env = { ...process.env };
 if (!executable) {
   try {
     const sparticuz = (await import('@sparticuz/chromium')).default;
     executable = await sparticuz.executablePath();
-    args = sparticuz.args;
+    args = [...sparticuz.args, '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=CastDeviceDiscovery'];
     if (existsSync('/tmp/al2023/lib')) env = { ...env, LD_LIBRARY_PATH: '/tmp/al2023/lib', FONTCONFIG_PATH: '/tmp/fonts' };
   } catch { executable = chromium.executablePath(); }
 }
@@ -37,6 +37,8 @@ async function check(name, fn) {
 }
 
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+await page.route('**/cast_sender.js', route => route.abort());
+await page.route('**/eurekaclank/**', route => route.abort());
 page.on('pageerror', error => pageErrors.push(error.message));
 
 // The stream itself is unreachable from the sandbox; fail it fast and quietly so
