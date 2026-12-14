@@ -6,7 +6,12 @@ COPY . .
 ENV PRISMA_REQUIRE_NATIVE=true
 RUN npm ci --no-audit --no-fund && npm run build --workspace aether-api \
  && test -n "$(find node_modules/.prisma/client -name 'libquery_engine-*.so.node' -print -quit)" \
- && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+ # @nestjs/platform-express is workspace-scoped to apps/api/node_modules/ (not
+ # hoisted to root). @nestjs/core IS hoisted to root and dynamically imports
+ # @nestjs/platform-express at runtime, resolving from its own location
+ # (root node_modules/@nestjs/core/) — which cannot find the package. Create a
+ # root symlink so the dynamic import resolves correctly.
+ && ln -sfn ../../apps/api/node_modules/@nestjs/platform-express node_modules/@nestjs/platform-express
 
 FROM node:22-bookworm-slim AS runtime
 ARG CLOUDPLAY_RELEASE
@@ -16,7 +21,7 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 # npm workspaces may keep version-conflicting production dependencies local.
-# Copy the pruned API tree too; root node_modules alone misses Nest11.
+# Copy the workspace-scoped tree too; root node_modules alone misses Nest11.
 COPY --from=build --chown=node:node /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build --chown=node:node /app/apps/api/dist ./apps/api/dist
 COPY --from=build --chown=node:node /app/apps/api/package.json ./apps/api/package.json

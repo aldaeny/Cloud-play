@@ -27,7 +27,7 @@ try {
   const compose = args => { lastStep=args[0]+':'+args.filter(v=>['api','worker-media','web','admin','tools','postgres','redis','minio','minio-init','bootstrap','migrate','demo-import'].includes(v)).join(','); console.log('Local lifecycle step: '+lastStep); return docker(['compose','--project-name',project,'--env-file','.env',
     '-f','infra/docker/compose.yml','-f','infra/docker/compose.local.yml','-f','infra/docker/compose.selfhost.yml', ...args],
     { env: { ...process.env, ...localEnv, SELFHOST_RELEASE: release } }); };
-  diagnoseServices=()=>{for(const service of ['auth','postgres','minio','minio-init']){try{const logs=compose(['logs','--no-color','--tail','35',service]).toString();console.error('::error title=Local service '+service+'::'+redactDiagnostic(logs,diagnosticSecrets).replaceAll('%','%25'));}catch{}}};
+  diagnoseServices=()=>{for(const service of ['auth','postgres','minio','minio-init','worker-media','api','web','admin']){try{const logs=compose(['logs','--no-color','--tail','50',service]).toString();console.error('::error title=Local service '+service+'::'+redactDiagnostic(logs,diagnosticSecrets).replaceAll('%','%25'));}catch{}}};
   const cid = service => compose(['ps','-a','-q',service]).toString().trim();
   const volume = service => {
     const id = cid(service); if (!id) throw new Error('Required local service absent');
@@ -39,7 +39,8 @@ try {
   if (action === 'install') {
     if (compose(['ps','-a','-q']).toString().trim()) throw new Error('Install requires a new project; use upgrade for existing installs');
     if (docker(['volume','ls','-q','--filter',`label=com.docker.compose.project=${project}`]).toString().trim()) throw new Error('Existing volumes: refusing install');
-    compose(['build','api','worker-media','web','admin','tools','minio']);
+    compose(['build','minio']);
+    compose(['build','api','worker-media','web','admin','tools']);
     compose(['up','-d','--wait','postgres','redis','minio']);
     compose(['run','--rm','--no-deps','minio-init']);
     compose(['run','--rm','--no-deps','tools','migrate']);
@@ -96,7 +97,8 @@ try {
     const dir = archivePath(archiveArg), manifest = JSON.parse(readFileSync(path.join(dir,'manifest.json')));
     if (manifest.project !== project || manifest.release === release) throw new Error('A previous-release backup of this project is required');
     for (const f of ['database.dump','objects.tar','installation.env','tls/cert.pem','tls/key.pem']) if (sha(path.join(dir,f)) !== manifest.files[f]) throw new Error('Backup corrupted');
-    compose(['build','api','worker-media','web','admin','tools','minio']);
+    compose(['build','minio']);
+    compose(['build','api','worker-media','web','admin','tools']);
     compose(['stop',...writers]);
     compose(['run','--rm','--no-deps','tools','migrate']);
     compose(['up','-d','--wait','api','worker-media','web','admin','mailpit','auth','auth-gateway']);

@@ -17,9 +17,8 @@ import { AdminModule } from './modules/admin/admin.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { SupportModule } from './modules/support/support.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
-// DAX TV Features - not yet implemented
-// import { XtreamModule } from './xtream/xtream.module';
-// import { EpgModule } from './epg/epg.module';
+import { IptvModule } from './modules/iptv/iptv.module';
+// Reserved for future first-class series browsing module (currently served via catalog + Xtream API)
 // import { SeriesModule } from './series/series.module';
 
 @Module({
@@ -47,9 +46,8 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
     NotificationsModule,
     SupportModule,
     AnalyticsModule,
-    // DAX TV Features - not yet implemented
-    // XtreamModule,
-    // EpgModule,
+    IptvModule,
+    // Reserved for future first-class series browsing module
     // SeriesModule,
   ],
 })

@@ -18,6 +18,7 @@ import './public-tv.css';
 import './private-player.css';
 import './player.css';
 import './channel-ui.css';
+import './dashboard.css';
 
 import './tokens.generated.css';
 import './theme.css';

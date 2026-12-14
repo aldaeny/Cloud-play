@@ -26,7 +26,7 @@ export function rateLimiter(req: Request, res: Response, next: NextFunction) {
   // Express trust proxy defaults to false. Never trust a client-provided forwarding header by default.
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
   const general = limiter.check(`general:${ip}`, 100);
-  const sensitive = req.method === 'POST' && /^\/auth\/(?:login|register|admin\/login|refresh)\/?$/i.test(req.path);
+  const sensitive = req.method === 'POST' && /^(?:\/api)?\/auth\/(?:login|register|admin\/login|refresh)\/?$/i.test(req.path);
   const auth = sensitive ? limiter.check(`auth:${ip}`, 10) : { allowed: true, retryAfter: 0 };
   if (!general.allowed || !auth.allowed) {
     const retryAfter = Math.max(general.allowed ? 0 : general.retryAfter, auth.allowed ? 0 : auth.retryAfter);

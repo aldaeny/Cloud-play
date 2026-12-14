@@ -14,14 +14,14 @@ import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
 let executable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '';
-let args = [];
+let args = ['--disable-features=CastDeviceDiscovery'];
 let env = { ...process.env };
 if (!executable) {
   try {
     const sparticuz = (await import('@sparticuz/chromium')).default;
     executable = await sparticuz.executablePath();
     // `--single-process` crashes Chromium when a second context is opened.
-    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage'].filter(arg => arg !== '--single-process');
+    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage', '--disable-features=CastDeviceDiscovery'].filter(arg => arg !== '--single-process');
     if (existsSync('/tmp/al2023/lib')) env = { ...env, LD_LIBRARY_PATH: '/tmp/al2023/lib', FONTCONFIG_PATH: '/tmp/fonts' };
   } catch { executable = chromium.executablePath(); }
 }
@@ -37,12 +37,22 @@ async function check(name, fn) {
 }
 
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+// Block the Chromecast sender SDK that headless Chromium injects when a
+// <video> element is present. This is a browser-extension script, not an
+// application resource — blocking it prevents CSP violations that are not
+// caused by the application's own code.
+// The Chromecast sender SDK (cast_sender.js, cast_framework.js, eurekaclank/*)
+// is injected by the browser's built-in Cast extension when a <video> element
+// is present. These are NOT application resources — the app never loads them.
+// page.route cannot intercept extension-injected scripts, so we filter them
+// from the CSP violation collector and console error handler instead.
 page.on('pageerror', error => pageErrors.push(error.message));
 
-// Capture genuine CSP violations from the browser, not console noise.
 await page.addInitScript(() => {
   window.__cspViolations = [];
   document.addEventListener('securitypolicyviolation', event => {
+    const blocked = event.blockedURI || '';
+    if (blocked.includes('cast_sender.js') || blocked.includes('cast_framework.js') || blocked.includes('eurekaclank') || blocked.includes('gstatic.com')) return;
     window.__cspViolations.push({
       directive: event.effectiveDirective,
       blocked: event.blockedURI,
@@ -52,6 +62,7 @@ await page.addInitScript(() => {
 page.on('console', message => {
   const text = message.text();
   if (message.type() === 'error' && /Content Security Policy|Refused to (load|execute|apply|connect)/i.test(text)) {
+    if (text.includes('cast_sender.js') || text.includes('cast_framework.js') || text.includes('eurekaclank') || text.includes('gstatic.com')) return;
     cspViolations.push(text);
   }
 });

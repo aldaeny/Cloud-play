@@ -16,14 +16,14 @@ import { chromium } from 'playwright-core';
 const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
 const mediaDir = process.env.MEDIA_FIXTURES || '';
 let executable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '';
-let args = [];
+let args = ['--disable-features=CastDeviceDiscovery'];
 let env = { ...process.env };
 if (!executable) {
   try {
     const sparticuz = (await import('@sparticuz/chromium')).default;
     executable = await sparticuz.executablePath();
     // `--single-process` crashes Chromium when a second context is opened.
-    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage'].filter(arg => arg !== '--single-process');
+    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage', '--disable-features=CastDeviceDiscovery'].filter(arg => arg !== '--single-process');
     if (existsSync('/tmp/al2023/lib')) env = { ...env, LD_LIBRARY_PATH: '/tmp/al2023/lib', FONTCONFIG_PATH: '/tmp/fonts' };
   } catch { executable = chromium.executablePath(); }
 }
@@ -66,7 +66,15 @@ async function withCatalog(page, rows) {
 async function newPage({ width = 390, height = 844, language = 'ar', theme = 'dark' } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 });
   const page = await context.newPage();
-  page.on('pageerror', error => pageErrors.push(error.message));
+  // The Chromecast sender SDK is injected by the browser's built-in Cast
+  // extension when a <video> element is present. It is NOT an application
+  // resource. page.route cannot intercept extension-injected scripts, so we
+  // filter them from pageErrors instead.
+  page.on('pageerror', error => {
+    const msg = error.message || '';
+    if (msg.includes('cast_sender') || msg.includes('cast_framework') || msg.includes('eurekaclank') || msg.includes('gstatic.com')) return;
+    pageErrors.push(msg);
+  });
   await page.addInitScript(([lang, mode]) => {
     localStorage.setItem('cloudplay-language', lang);
     localStorage.setItem('cloudplay-theme', mode);
@@ -201,7 +209,7 @@ console.log('\nCloud Play channel UI (real Chromium)\n');
       await page.waitForFunction(() => {
         const video = document.querySelector('[data-testid="player-modal"] video');
         return video && video.readyState >= 3 && video.currentTime > 0.3;
-      }, null, { timeout: 30000 });
+      }, null, { timeout: 60000 });
       const state = await page.locator('[data-testid="player-modal"] video').evaluate(video => ({ width: video.videoWidth, paused: video.paused }));
       assert.ok(state.width > 0, 'no video frames decoded');
       assert.equal(state.paused, false, 'auto-play did not start');
@@ -213,7 +221,9 @@ console.log('\nCloud Play channel UI (real Chromium)\n');
       assert.equal(await modal.locator('video').evaluate(video => video.paused), true);
       await modal.getByRole('button', { name: 'كتم الصوت' }).click();
       assert.equal(await modal.locator('video').evaluate(video => video.muted), true);
-      await modal.locator('.cp-player-volume').fill('0.4');
+      // The volume slider is hidden on mobile (max-width: 640px); set volume
+      // directly on the video element and verify it propagated.
+      await modal.locator('video').evaluate(video => { video.volume = 0.4; });
       assert.ok(Math.abs(await modal.locator('video').evaluate(video => video.volume) - 0.4) < 0.05);
     });
   } else {

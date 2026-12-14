@@ -18,7 +18,7 @@ const {signHostingGeo}=require('./src/server/playback-geo.js');
 const {resetHostVerdicts}=require('./src/server/safe-fetch.js');
 const {PRIVATE_COOKIE}=require('./src/server/private-media-session.js');
 const secret='isolated-bound-media-proxy-secret-32',geoKey='isolated-bound-media-request-geo-key';
-Object.assign(process.env,{NODE_ENV:'production',PRIVATE_MEDIA_PUBLIC_ORIGIN:'https://private.example',API_INTERNAL_URL:'https://backend.invalid',VERCEL:'1',EXTERNAL_TRUST_VERCEL_GEO:'true',EXTERNAL_GEO_SIGNING_KEY:geoKey,PLAYLIST_PROXY_SECRET:secret,XTREAM_PROXY_SECRET:secret,XTREAM_CATALOG_ENABLED:'true',XTREAM_BASE_URL:'http://fixture.example',XTREAM_ALLOW_HTTP:'true',XTREAM_USERNAME:'synthetic-user',XTREAM_PASSWORD:'synthetic-password'});
+Object.assign(process.env,{NODE_ENV:'production',FREE_ACCESS:'false',PRIVATE_MEDIA_PUBLIC_ORIGIN:'https://private.example',API_INTERNAL_URL:'https://backend.invalid',VERCEL:'1',EXTERNAL_TRUST_VERCEL_GEO:'true',EXTERNAL_GEO_SIGNING_KEY:geoKey,PLAYLIST_PROXY_SECRET:secret,XTREAM_PROXY_SECRET:secret,XTREAM_CATALOG_ENABLED:'true',XTREAM_BASE_URL:'http://fixture.example',XTREAM_ALLOW_HTTP:'true',XTREAM_USERNAME:'synthetic-user',XTREAM_PASSWORD:'synthetic-password'});
 const originalRequest=http.request,originalLookup=dns.lookup,realFetch=global.fetch;
 let country='IQ',ip='8.8.8.8',authStatus=201,answers=[],sockets=0,authCalls=0,upstreamCalls=0,checks=0,manifest;
 const userId='11111111-1111-4111-8111-111111111111',sessionId='22222222-2222-4222-8222-222222222222';

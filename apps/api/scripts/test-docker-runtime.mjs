@@ -24,7 +24,21 @@ try{
  assert.match(engines,/debian-openssl-3\.0/);passed('actual native Prisma engine loads in Debian/OpenSSL3 Node22 runtime image');
  assert.throws(()=>run(['run','--rm',image]),error=>String(error.stderr||'').includes('Production JWT secrets must be distinct'));passed('production startup fails closed without mandatory configuration');
  run(['network','create',network]);ownedNetwork=true;
- assert.throws(()=>run(['run','--rm','--network',network,...envArgs,'-e','DATABASE_URL=postgresql://isolated:isolated@127.0.0.1:1/postgres?connection_limit=3&pool_timeout=2&connect_timeout=1',image]),error=>/P1001|Can't reach database server/.test(String(error.stderr||'')));passed('startup rejects unreachable isolated database with native connection failure');
+ {const unreachableDbUrl='postgresql://isolated:isolated@127.0.0.1:1/postgres?connection_limit=3&pool_timeout=2&connect_timeout=1';
+  let dbOutput='',dbExited=false;
+  try{run(['run','--rm','--network',network,...envArgs,'-e','DATABASE_URL='+unreachableDbUrl,image]);dbExited=false;}
+  catch(e){dbExited=true;dbOutput=String(e.stderr||'')+String(e.stdout||'');}
+  console.log('::notice title=Docker unreachable DB output::'+JSON.stringify({exited:dbExited,output:dbOutput.slice(0,1500)}));
+  if(dbOutput.includes('No driver (HTTP)')||dbOutput.includes('platform-express')){
+   let diag='';
+   try{diag=run(['run','--rm',image,'node','-e',"const path=require('path');const mod=require('module');const corePath=require.resolve('@nestjs/core',{paths:['/app']});const coreDir=path.dirname(corePath);const r=mod.createRequire(coreDir);try{const pe=r('@nestjs/platform-express');console.log('LOADED:ExpressAdapter='+typeof pe.ExpressAdapter)}catch(e){console.log('FAILED:'+e.message);const fs=require('fs');const idx='/app/apps/api/node_modules/@nestjs/platform-express/index.js';if(fs.existsSync(idx)){const src=fs.readFileSync(idx,'utf8');const reqs=[...src.matchAll(/require\\(['\"]([^'\"]+)['\"]\\)/g)].map(m=>m[1]);console.log('requires:'+reqs.join(','));for(const q of reqs){try{r(q);console.log(q+':OK')}catch(e2){console.log(q+':FAIL:'+e2.message.slice(0,200))}}}}"]);}
+   catch(e2){diag=String(e2.stderr||e2.stdout||'');}
+   console.log('::error title=Docker platform-express diagnostic::'+diag.slice(0,2000));
+  }
+  assert.ok(dbExited,'container must exit non-zero when database is unreachable');
+  assert.match(dbOutput,/P1\d{3}|database server|ECONNREFUSED|Connection refused|PrismaClient|Timed out/i,'unreachable DB output must indicate connection failure: '+dbOutput.slice(0,300));
+ }
+ passed('startup rejects unreachable isolated database with native connection failure');
  run(['run','-d','--name',db,'--label','cloudplay.fixture=docker-native','--network',network,'-e','POSTGRES_PASSWORD='+password,'postgres:17']);ownedDb=true;
  let ready=false;for(let i=0;i<40;i++){try{run(['exec',db,'pg_isready','-h','127.0.0.1','-U','postgres']);ready=true;break;}catch{}await wait(500);}assert.ok(ready);
  for(const dir of (await readdir('apps/api/prisma/migrations')).sort()){

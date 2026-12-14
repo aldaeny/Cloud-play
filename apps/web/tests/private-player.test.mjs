@@ -163,6 +163,7 @@ async function main() {
   process.env.XTREAM_USERNAME = USERNAME;
   process.env.XTREAM_PASSWORD = PASSWORD;
   process.env.XTREAM_PROXY_SECRET = 'test-proxy-secret';
+  process.env.FREE_ACCESS = 'false';
   delete process.env.XTREAM_OWNER_EMAILS;
   delete process.env.XTREAM_OWNER_USER_IDS;
 
@@ -368,6 +369,7 @@ async function main() {
 
   server.close();
   rmSync(out, { recursive: true, force: true });
+  delete process.env.FREE_ACCESS;
 
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) {

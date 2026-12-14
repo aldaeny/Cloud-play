@@ -46,6 +46,8 @@ jobs:
       - name: Actual isolated HTTPS health transport and certificate rejection
         run: node apps/api/scripts/test-external-tls.mjs
       - name: Install isolated browser and original media fixture tooling
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node scripts/fixture-tool-step.mjs browser_install node scripts/install-ci-browser.mjs
           node scripts/fixture-tool-step.mjs ffmpeg_install bash scripts/install-ci-ffmpeg.sh
@@ -61,7 +63,8 @@ jobs:
           BASE_URL: http://127.0.0.1:3001
         run: |
           set -euo pipefail
-          npm run start --workspace aether-web -- --hostname 0.0.0.0 > web-fixture.log 2>&1 &
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node -e "const{chromium}=require('playwright-core');console.log(chromium.executablePath())")"
+          npm run start --workspace aether-web -- --hostname 0.0.0.0 --port 3001 > web-fixture.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           for n in {1..30}; do
@@ -69,17 +72,41 @@ jobs:
             sleep 1
           done
           export MEDIA_FIXTURES="$GITHUB_WORKSPACE/.cache/media-fixtures"
-          npm run test:browser --workspace aether-web
-          npm run test:channels:browser --workspace aether-web
-          npm run test:layout --workspace aether-web
-          npm run test:search:browser --workspace aether-web
-          npm run test:popup --workspace aether-web
-          node apps/web/tests/white-label-browser.mjs
+          # Run each browser test with diagnostic annotations so failures are
+          # visible via the check-runs API even when raw logs are unreachable.
+          step17_failed=0
+          for entry in \
+            "test:browser|npm run test:browser --workspace aether-web" \
+            "test:channels:browser|npm run test:channels:browser --workspace aether-web" \
+            "test:layout|npm run test:layout --workspace aether-web" \
+            "test:search:browser|npm run test:search:browser --workspace aether-web" \
+            "test:popup|npm run test:popup --workspace aether-web" \
+            "test:design|npm run test:design --workspace aether-web" \
+            "test:brand|npm run test:brand --workspace aether-web" \
+            "white-label-browser|node apps/web/tests/white-label-browser.mjs"; do
+            label="${entry%%|*}"
+            cmd="${entry#*|}"
+            echo "::group::Running $label"
+            log_file="/tmp/${label//[:.]/_}.log"
+            if eval "$cmd" 2>&1 | tee "$log_file"; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              fail_lines=$( { grep -iA1 'FAIL' "$log_file" || true; } | head -15 | tr '\n' ' ' | tr -d '\r' | head -c 2000)
+              summary_line=$( { grep -iE '[0-9]+ passed.*[0-9]+ failed' "$log_file" || true; } | tail -1 | tr -d '\r')
+              echo "::error title=Browser regression ($label)::test '$label' failed. FAILs: $fail_lines Summary: $summary_line"
+              step17_failed=1
+            fi
+          done
+          if [[ "$step17_failed" -ne 0 ]]; then
+            exit 1
+          fi
       - name: Actual Admin browser provider and sync states (API fixtures)
         shell: bash
         run: |
           set -euo pipefail
-          npm run start --workspace aether-admin -- --hostname 0.0.0.0 > admin-fixture.log 2>&1 &
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(node -e "const{chromium}=require('playwright-core');console.log(chromium.executablePath())")"
+          npm run start --workspace aether-admin -- --hostname 0.0.0.0 --port 3002 > admin-fixture.log 2>&1 &
           server=$!
           trap 'kill "$server" || true' EXIT
           for n in {1..30}; do

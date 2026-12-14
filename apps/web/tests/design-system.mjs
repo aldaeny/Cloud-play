@@ -13,13 +13,13 @@ import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:3001';
 let executable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '';
-let args = [];
+let args = ['--disable-features=CastDeviceDiscovery'];
 let env = { ...process.env };
 if (!executable) {
   try {
     const sparticuz = (await import('@sparticuz/chromium')).default;
     executable = await sparticuz.executablePath();
-    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage'].filter(arg => arg !== '--single-process');
+    args = [...sparticuz.args, '--disable-gpu', '--disable-dev-shm-usage', '--disable-features=CastDeviceDiscovery'].filter(arg => arg !== '--single-process');
     if (existsSync('/tmp/al2023/lib')) env = { ...env, LD_LIBRARY_PATH: '/tmp/al2023/lib', FONTCONFIG_PATH: '/tmp/fonts' };
   } catch { executable = chromium.executablePath(); }
 }
@@ -35,7 +35,11 @@ async function check(name, fn) {
 async function open(path, lang = 'ar', theme = 'system') {
   const page = await context.newPage();
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => {
+    const msg = error.message || '';
+    if (msg.includes('cast_sender') || msg.includes('cast_framework') || msg.includes('eurekaclank') || msg.includes('gstatic.com')) return;
+    errors.push(msg);
+  });
   await page.addInitScript(([l, t]) => {
     window.localStorage.setItem('cloudplay-language', l);
     window.localStorage.setItem('cloudplay-theme', t);

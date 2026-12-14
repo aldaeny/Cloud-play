@@ -17,13 +17,13 @@ import { chromium } from 'playwright-core';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
 let executable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || '';
-let args = [];
+let args = ['--disable-features=CastDeviceDiscovery'];
 let env = { ...process.env };
 if (!executable) {
   try {
     const sparticuz = (await import('@sparticuz/chromium')).default;
     executable = await sparticuz.executablePath();
-    args = sparticuz.args;
+    args = [...sparticuz.args, '--disable-features=CastDeviceDiscovery'];
     if (existsSync('/tmp/al2023/lib')) env = { ...env, LD_LIBRARY_PATH: '/tmp/al2023/lib', FONTCONFIG_PATH: '/tmp/fonts' };
   } catch { executable = chromium.executablePath(); }
 }
@@ -37,7 +37,15 @@ async function check(name, fn) {
 }
 
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-page.on('pageerror', error => pageErrors.push(error.message));
+// The Chromecast sender SDK is injected by the browser's built-in Cast
+// extension when a <video> element is present. It is NOT an application
+// resource. page.route cannot intercept extension-injected scripts, so we
+// filter them from pageErrors instead.
+page.on('pageerror', error => {
+  const msg = error.message || '';
+  if (msg.includes('cast_sender') || msg.includes('cast_framework') || msg.includes('eurekaclank') || msg.includes('gstatic.com')) return;
+  pageErrors.push(msg);
+});
 
 // The stream itself is unreachable from the sandbox; fail it fast and quietly so
 // the player renders its honest error state instead of hanging the assertions.

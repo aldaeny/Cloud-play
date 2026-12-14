@@ -64,6 +64,14 @@ export class JwtAuthGuard implements CanActivate {
         throw new UnauthorizedException('User not found or inactive');
       }
 
+      // Defense-in-depth: verify the tenantId in the JWT matches the DB.
+      // The DB value is always the one used downstream, but rejecting a
+      // mismatched token makes the security boundary explicit and prevents
+      // an attacker with a stolen secret from crafting a cross-tenant token.
+      if (typeof payload.tenantId === 'string' && payload.tenantId !== user.tenantId) {
+        throw new UnauthorizedException('Tenant mismatch');
+      }
+
       await requireOrganization(this.prisma, user.tenantId);
       // Attach user to request for downstream handlers
       request.user = {

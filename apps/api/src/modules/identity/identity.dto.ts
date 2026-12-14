@@ -1,5 +1,20 @@
 import { IsEmail, IsString, MinLength, IsPhoneNumber, IsEnum, IsUUID, IsOptional } from 'class-validator';
 
+export class PasswordResetRequestDto {
+  @IsEmail()
+  email!: string;
+}
+
+export class PasswordResetConfirmDto {
+  @IsString()
+  @MinLength(1)
+  token!: string;
+
+  @IsString()
+  @MinLength(6)
+  password!: string;
+}
+
 export enum IdentityProvider {
   EMAIL = 'email',
   GOOGLE = 'google',
@@ -22,8 +37,9 @@ export class RegisterDto {
   name!: string;
 
   @IsString()
+  @IsOptional()
   @IsPhoneNumber()
-  phone!: string;
+  phone?: string;
 
   @IsString()
   @IsOptional()
@@ -40,8 +56,9 @@ export class LoginDto {
 
 export class LoginPhoneDto {
   @IsString()
+  @IsOptional()
   @IsPhoneNumber()
-  phone!: string;
+  phone?: string;
 
   @IsString()
   password!: string;

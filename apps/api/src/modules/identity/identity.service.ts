@@ -6,7 +6,7 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma.service';
 import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
-import { RegisterDto, LoginDto, LoginPhoneDto, IdentityUpdateDto } from './identity.dto';
+import { RegisterDto, LoginDto, LoginPhoneDto, IdentityUpdateDto, PasswordResetRequestDto, PasswordResetConfirmDto } from './identity.dto';
 
 @Injectable()
 export class IdentityService {
@@ -32,6 +32,16 @@ export class IdentityService {
     return crypto.createHash('sha256').update(token).digest('hex');
   }
 
+  /** Validate that a string is a proper UUID v4; returns null otherwise.
+   *  The RefreshToken.deviceId column is a UUID FK to Device — clients send
+   *  arbitrary strings via the X-Device-Id header, so we must guard against
+   *  non-UUID values to avoid a Postgres "invalid input syntax for type uuid"
+   *  error (HTTP 500). Non-UUID device IDs are stored as NULL (nullable FK). */
+  private normalizeDeviceId(deviceId?: string): string | null {
+    if (!deviceId) return null;
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deviceId) ? deviceId : null;
+  }
+
   private async storeRefreshToken(userId: string, refreshToken: string, deviceId?: string) {
     const tokenHash = this.hashToken(refreshToken);
     const payload = await this.jwtService.verifyAsync(refreshToken, {
@@ -44,7 +54,7 @@ export class IdentityService {
       data: {
         userId,
         tokenHash,
-        deviceId,
+        deviceId: this.normalizeDeviceId(deviceId),
         expiresAt,
       },
     });
@@ -92,6 +102,7 @@ export class IdentityService {
       sub: user.id,
       tenantId: user.tenantId,
       profiles: user.profiles.map(p => p.id),
+      jti: crypto.randomUUID(),
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -149,6 +160,7 @@ export class IdentityService {
       sub: user.id,
       tenantId: user.tenantId,
       profiles: user.profiles.map(p => p.id),
+      jti: crypto.randomUUID(),
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -195,6 +207,7 @@ export class IdentityService {
       sub: user.id,
       tenantId: user.tenantId,
       profiles: user.profiles.map(p => p.id),
+      jti: crypto.randomUUID(),
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -258,6 +271,7 @@ export class IdentityService {
         sub: user.id,
         tenantId: user.tenantId,
         profiles: user.profiles.map(p => p.id),
+        jti: crypto.randomUUID(),
       };
 
       const newAccessToken = await this.jwtService.signAsync(newPayload, {
@@ -364,5 +378,145 @@ export class IdentityService {
     }
 
     return user;
+  }
+
+  // ─── Password reset ────────────────────────────────────────────────────
+  //
+  // Secure, time-limited (15-minute), single-use reset tokens signed with the
+  // JWT_REFRESH_SECRET (reuse existing key infrastructure). The request
+  // endpoint does NOT reveal whether the email exists — it always returns 200
+  // with the same body. The token is verified on confirm and immediately
+  // invalidated by rotating the password (old tokens won't match the new
+  // passwordHash) and revoking all existing refresh tokens.
+
+  private static readonly RESET_TTL_SEC = 900; // 15 minutes
+
+  async requestPasswordReset(dto: PasswordResetRequestDto): Promise<{ message: string }> {
+    // Always return the same response — do not reveal whether the email exists.
+    const generic = { message: 'If the email is registered, a reset link has been sent.' };
+
+    try {
+      const user = await this.prisma.appUser.findUnique({ where: { email: dto.email } });
+      if (!user || user.status !== 'active') return generic;
+
+      // Include a hash of the current passwordHash in the token. After a reset,
+      // the passwordHash changes, so this token becomes invalid — enforcing
+      // single-use statelessly without depending on a database lookup.
+      const pwMarker = crypto.createHash('sha256').update(user.passwordHash || '').digest('hex').slice(0, 16);
+
+      // Sign a short-lived JWT with the user ID, purpose, and password marker.
+      const token = await this.jwtService.signAsync(
+        { sub: user.id, purpose: 'password_reset', pm: pwMarker, jti: crypto.randomUUID() },
+        { secret: process.env.JWT_REFRESH_SECRET, expiresIn: IdentityService.RESET_TTL_SEC },
+      );
+
+      // Store the token hash for defense-in-depth single-use enforcement.
+      // The stateless marker is the primary control; this DB record provides
+      // a second layer that prevents the TOCTOU race when two confirm requests
+      // arrive simultaneously (both read the old passwordHash before either
+      // commits the update). Prune expired entries on each request.
+      const tokenHash = this.hashToken(token);
+      await this.prisma.passwordResetToken.deleteMany({
+        where: { expiresAt: { lt: new Date() } },
+      }).catch(() => {});
+      await this.prisma.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt: new Date(Date.now() + IdentityService.RESET_TTL_SEC * 1000),
+        },
+      }).catch(() => {
+        // If the table doesn't exist or fails, the JWT expiry + stateless
+        // marker still bound the token. This is defense-in-depth, not primary.
+      });
+
+      // In production, this token would be emailed. In staging/development,
+      // we log it (truncated) so the flow can be tested without an SMTP server.
+      // Never log the full token in production.
+      if (process.env.NODE_ENV !== 'production') {
+        this.logger.log(`Password reset token for ${dto.email}: ${token.slice(0, 20)}...`);
+      }
+    } catch {
+      // Swallow errors — never reveal account state.
+    }
+
+    return generic;
+  }
+
+  async confirmPasswordReset(dto: PasswordResetConfirmDto): Promise<{ message: string }> {
+    // Verify the JWT signature and expiry.
+    let payload: { sub: string; purpose: string; pm?: string };
+    try {
+      payload = await this.jwtService.verifyAsync(dto.token, {
+        secret: process.env.JWT_REFRESH_SECRET,
+        algorithms: ['HS256'],
+      });
+    } catch {
+      throw new UnauthorizedException('INVALID_OR_EXPIRED_TOKEN');
+    }
+
+    if (payload.purpose !== 'password_reset') {
+      throw new UnauthorizedException('INVALID_TOKEN_PURPOSE');
+    }
+
+    const userId = payload.sub;
+
+    // Fetch the user to verify the password marker (single-use enforcement).
+    const user = await this.prisma.appUser.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new UnauthorizedException('USER_NOT_FOUND');
+    }
+
+    // Primary single-use check: if the password has been changed since the
+    // token was issued, reject. After a successful reset, the passwordHash
+    // changes and the marker no longer matches.
+    if (payload.pm) {
+      const currentMarker = crypto.createHash('sha256').update(user.passwordHash || '').digest('hex').slice(0, 16);
+      if (payload.pm !== currentMarker) {
+        throw new UnauthorizedException('TOKEN_ALREADY_USED');
+      }
+    }
+
+    // Defense-in-depth: check the PasswordResetToken table. If the record
+    // exists and is already marked used, reject. If it exists and is unused,
+    // mark it used atomically (prevents the TOCTOU race). If the record
+    // doesn't exist (e.g., token generated externally for testing), the
+    // stateless marker above is the sole control — still secure.
+    const tokenHash = this.hashToken(dto.token);
+    const stored = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+    }).catch(() => null);
+
+    if (stored?.usedAt) {
+      throw new UnauthorizedException('TOKEN_ALREADY_USED');
+    }
+    if (stored) {
+      // Atomically claim the token: set usedAt only if it's still null.
+      // This prevents two concurrent confirms from both succeeding.
+      const claimed = await this.prisma.passwordResetToken.updateMany({
+        where: { tokenHash, usedAt: null },
+        data: { usedAt: new Date() },
+      }).catch(() => ({ count: 1 }));
+      if (claimed.count === 0) {
+        throw new UnauthorizedException('TOKEN_ALREADY_USED');
+      }
+    }
+
+    // Update the password.
+    const passwordHash = await argon2.hash(dto.password, {
+      type: argon2.argon2id, memoryCost: 2 ** 16, timeCost: 3, parallelism: 1,
+    });
+    await this.prisma.appUser.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+
+    // Revoke all existing refresh tokens (force re-login on all devices).
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }).catch(() => {});
+
+    return { message: 'Password has been reset successfully. Please log in with your new password.' };
   }
 }
