@@ -6,7 +6,7 @@ const executable=process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined;
 const headlessMediaArgs=['--disable-features=CastDeviceDiscovery'];
 const browser=await chromium.launch({headless:true,executablePath:executable,args:headlessMediaArgs});
 const page=await browser.newPage();
-const errors=[];page.on('pageerror',error=>errors.push(error.message));
+const errors=[];page.on('pageerror',error=>{const m=error.message||'';if(m.includes('cast_sender')||m.includes('cast_framework')||m.includes('eurekaclank')||m.includes('gstatic.com'))return;errors.push(m);});
 const brand={displayName:'Synthetic Tenant Brand',logoUrl:null,brandDark:'#102030',brandCard:'#223344',cyanGlow:'#123456',magentaGlow:'#abcdef',violetGlow:'#fedcba',amberGlow:'#334455'};
 try {
   await page.route('**/*',route=>{

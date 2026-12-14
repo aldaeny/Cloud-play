@@ -72,6 +72,14 @@ const modes = [
 
 console.log('\nCloud Play Live layout regression (real Chromium)\n');
 const pageErrors = [];
+// The Chromecast sender SDK (cast_sender.js, cast_framework.js, eurekaclank/*)
+// is injected by the browser's built-in Cast extension when a <video> element
+// is present. These are NOT application resources — filter them from pageErrors.
+function pushPageError(prefix, error) {
+  const msg = error.message || '';
+  if (msg.includes('cast_sender') || msg.includes('cast_framework') || msg.includes('eurekaclank') || msg.includes('gstatic.com')) return;
+  pageErrors.push(`${prefix}: ${msg}`);
+}
 
 for (const viewport of viewports) {
   for (const mode of modes) {
@@ -85,7 +93,7 @@ for (const viewport of viewports) {
       locale: mode.language === 'ar' ? 'ar-IQ' : 'en-US',
     });
     const page = await context.newPage();
-    page.on('pageerror', error => pageErrors.push(`${label}: ${error.message}`));
+    page.on('pageerror', error => pushPageError(label, error));
     await page.addInitScript(([language, theme]) => {
       localStorage.setItem('cloudplay-language', language);
       localStorage.setItem('cloudplay-theme', theme);
@@ -259,7 +267,7 @@ for (const viewport of viewports) {
 for (const width of [375, 1440]) {
   const ctx = await browser.newContext({ viewport: { width, height: width < 500 ? 812 : 900 }, isMobile: width < 500, hasTouch: width < 500 });
   const catalog = await ctx.newPage();
-  catalog.on('pageerror', error => pageErrors.push(`catalog-${width}: ${error.message}`));
+  catalog.on('pageerror', error => pushPageError(`catalog-${width}`, error));
   await catalog.addInitScript(() => {
     localStorage.setItem('cloudplay-language', 'ar');
     localStorage.setItem('cloudplay-theme', 'dark');
@@ -309,7 +317,7 @@ for (const width of [375, 1440]) {
 // The shared dock and stylesheet must not regress the other sections.
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 const page = await context.newPage();
-page.on('pageerror', error => pageErrors.push(`regression: ${error.message}`));
+page.on('pageerror', error => pushPageError('regression', error));
 await page.addInitScript(() => { localStorage.setItem('cloudplay-language', 'ar'); localStorage.setItem('cloudplay-theme', 'dark'); });
 const dockRoutes = new Set(['/', '/movies', '/series', '/live', '/favorites', '/settings']);
 for (const route of ['/', '/movies', '/series', '/my-tv', '/tv-sources', '/settings', '/favorites']) {
