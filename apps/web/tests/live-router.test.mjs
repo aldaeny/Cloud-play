@@ -41,7 +41,9 @@ function memoryStorage() {
 }
 console.log('\nLive catalog / hybrid router\n');
 await check('root layout and both router shells exist; App shell never imports next/router', () => {
-  assert.match(readFileSync(path.join(webRoot, 'app/layout.tsx'), 'utf8'), /<html lang="ar" dir="rtl">/);
+  // The root document must be Arabic RTL. Other <html> attributes (such as
+  // suppressHydrationWarning) are allowed, so match the attributes, not the tag.
+  assert.match(readFileSync(path.join(webRoot, 'app/layout.tsx'), 'utf8'), /<html\b(?=[^>]*\blang="ar")(?=[^>]*\bdir="rtl")/);
   for (const file of ['src/components/navigation/AppShell.tsx', 'src/components/nav/GlobalNav.tsx', 'src/components/motion/PageTransition.tsx', 'src/components/layout/AppHeader.tsx', 'src/components/account/OwnerPlayerLink.tsx']) {
     const text = readFileSync(path.join(webRoot, file), 'utf8');
     assert.doesNotMatch(text, /from ['"]next\/router['"]/);
