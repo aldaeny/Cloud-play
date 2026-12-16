@@ -97,12 +97,26 @@ export function VideoPlayer({ src:requestedSrc, type, poster, title, isLive, aut
     if (!video) return;
     if (video.paused || video.ended) void play(); else video.pause();
   }, [play]);
-  const toggleMute = useCallback(() => { if (videoRef.current) videoRef.current.muted = !videoRef.current.muted; }, []);
+  // The slider and the mute button are controlled: React restores a controlled
+  // input to its last rendered value on every change, so state must follow the
+  // write now instead of waiting for the asynchronous `volumechange` round-trip.
+  // Otherwise quick keyboard repeats are reverted before the next one (8 real
+  // ArrowLeft presses on the RTL slider moved the volume 2 steps, to 0.10).
+  const toggleMute = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const next = !video.muted;
+    video.muted = next;
+    setMuted(next);
+  }, []);
   const changeVolume = useCallback((value: number) => {
     const video = videoRef.current;
     if (!video) return;
-    video.volume = Math.max(0, Math.min(1, value));
-    if (value > 0) video.muted = false;
+    const next = Math.max(0, Math.min(1, value));
+    video.volume = next;
+    if (next > 0) video.muted = false;
+    setVolume(next);
+    if (next > 0) setMuted(false);
   }, []);
   const toggleFullscreen = useCallback(async () => {
     try {

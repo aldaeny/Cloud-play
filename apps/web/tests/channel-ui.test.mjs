@@ -232,20 +232,20 @@ console.log('\nCloud Play channel UI (real Chromium)\n');
         assert.equal(mirrored, true, 'the Arabic page must mirror its sliders');
         await slider.focus();
         for (let step = 0; step < 8; step++) await page.keyboard.press(mirrored ? 'ArrowLeft' : 'ArrowRight');
-        // The slider is controlled: after each press React writes the video's
-        // volume back into the slider once the volumechange event returns.
-        // Wait for that round-trip so the assertion reads a settled control.
-        let state = null;
-        for (let attempt = 0; attempt < 40 && !state; attempt++) {
-          const reading = await modal.evaluate(node => {
-            const input = node.querySelector('.cp-player-volume');
-            const video = node.querySelector('video');
-            return { slider: Number(input.value), volume: video.volume };
-          });
-          if (Math.abs(reading.volume - reading.slider) < 1e-6) state = reading;
-          else await page.waitForTimeout(50);
-        }
-        assert.ok(state, 'volume did not follow the slider');
+        // The slider is controlled and the video's volume is the source of truth:
+        // wait for the volumechange round-trip to settle, then the slider's value
+        // and the video's volume must agree and sit exactly 8 steps higher.
+        const settled = await page.waitForFunction(() => {
+          const modal = document.querySelector('[data-testid="player-modal"]');
+          const input = modal?.querySelector('.cp-player-volume');
+          const video = modal?.querySelector('video');
+          return Boolean(input && video && Math.abs(video.volume - Number(input.value)) < 1e-6);
+        }, null, { timeout: 3000 }).then(() => true, () => false);
+        const state = await modal.evaluate(node => {
+          const input = node.querySelector('.cp-player-volume');
+          return { slider: Number(input.value), volume: node.querySelector('video').volume };
+        });
+        assert.ok(settled, `the slider and the video volume did not settle: ${state.slider} / ${state.volume}`);
         assert.ok(Math.abs(state.slider - 0.4) < 1e-6, `the slider did not step with the keyboard: ${state.slider}`);
         assert.ok(Math.abs(state.volume - 0.4) < 1e-6, `volume did not follow the slider: ${state.volume}`);
       } finally {
