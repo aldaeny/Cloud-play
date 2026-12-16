@@ -323,7 +323,9 @@ console.log('\nCloud Play channel UI (real Chromium)\n');
   });
 
   await check('LTR: the volume slider steps with ArrowRight and drives the video', async () => {
-    await page.locator('.live-card-play').first().click();
+    // The page is in the compact list here (the previous check switched it);
+    // the row's own Play button opens the same pop-up player.
+    await page.locator('[data-testid="channel-row"]').first().getByRole('button', { name: /^Play:/ }).last().click();
     await page.waitForSelector('[data-testid="player-modal"]');
     const modal = page.locator('[data-testid="player-modal"]');
     const slider = modal.locator('.cp-player-volume');
