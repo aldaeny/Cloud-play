@@ -18,7 +18,9 @@ const {signHostingGeo}=require('./src/server/playback-geo.js');
 const {resetHostVerdicts}=require('./src/server/safe-fetch.js');
 const {PRIVATE_COOKIE}=require('./src/server/private-media-session.js');
 const secret='isolated-bound-media-proxy-secret-32',geoKey='isolated-bound-media-request-geo-key';
-Object.assign(process.env,{NODE_ENV:'production',PRIVATE_MEDIA_PUBLIC_ORIGIN:'https://private.example',API_INTERNAL_URL:'https://backend.invalid',VERCEL:'1',EXTERNAL_TRUST_VERCEL_GEO:'true',EXTERNAL_GEO_SIGNING_KEY:geoKey,PLAYLIST_PROXY_SECRET:secret,XTREAM_PROXY_SECRET:secret,XTREAM_CATALOG_ENABLED:'true',XTREAM_BASE_URL:'http://fixture.example',XTREAM_ALLOW_HTTP:'true',XTREAM_USERNAME:'synthetic-user',XTREAM_PASSWORD:'synthetic-password'});
+// Operator-gated production mode: without FREE_ACCESS='false' the owner gate
+// short-circuits to the public viewer and no session-bound media exists.
+Object.assign(process.env,{NODE_ENV:'production',FREE_ACCESS:'false',PRIVATE_MEDIA_PUBLIC_ORIGIN:'https://private.example',API_INTERNAL_URL:'https://backend.invalid',VERCEL:'1',EXTERNAL_TRUST_VERCEL_GEO:'true',EXTERNAL_GEO_SIGNING_KEY:geoKey,PLAYLIST_PROXY_SECRET:secret,XTREAM_PROXY_SECRET:secret,XTREAM_CATALOG_ENABLED:'true',XTREAM_BASE_URL:'http://fixture.example',XTREAM_ALLOW_HTTP:'true',XTREAM_USERNAME:'synthetic-user',XTREAM_PASSWORD:'synthetic-password'});
 const originalRequest=http.request,originalLookup=dns.lookup,realFetch=global.fetch;
 let country='IQ',ip='8.8.8.8',authStatus=201,answers=[],sockets=0,authCalls=0,upstreamCalls=0,checks=0,manifest;
 const userId='11111111-1111-4111-8111-111111111111',sessionId='22222222-2222-4222-8222-222222222222';
@@ -87,4 +89,4 @@ try{
  await check('spoofed generic forwarding/country headers never replace dedicated ingress metadata',async()=>{const r=await hit(mint(`http://fixture.example:${port}/seg.ts`),{headers:{cookie:`${PRIVATE_COOKIE}=${bearer}`,'x-forwarded-for':'127.0.0.1','x-real-ip':'1.1.1.1','x-country':'US','x-external-geo':'forged'}});assert.equal(r.status,200);});
  await check('missing/duplicate/noncanonical trusted IP cannot be signed from generic XFF',async()=>{for(const ip of [undefined,'8.8.8.8,1.1.1.1','127.1','fe80::1%eth0'])assert.throws(()=>signHostingGeo({headers:{'x-vercel-ip-country':'IQ','x-vercel-forwarded-for':ip,'x-forwarded-for':'8.8.8.8'}},'private-media',bearer,true));});
  console.log(`PRIVATE MEDIA PRODUCTION ROUTES: ${checks} PASS; modeled ingress/Auth response, actual guarded sockets; not hosting/GoTrue evidence.`);
-}finally{global.fetch=realFetch;http.request=originalRequest;dns.lookup=originalLookup;await new Promise(r=>edge.close(r));await new Promise(r=>upstream.close(r));rmSync(out,{recursive:true,force:true});}
+}finally{delete process.env.FREE_ACCESS;global.fetch=realFetch;http.request=originalRequest;dns.lookup=originalLookup;await new Promise(r=>edge.close(r));await new Promise(r=>upstream.close(r));rmSync(out,{recursive:true,force:true});}
