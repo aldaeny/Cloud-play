@@ -75,7 +75,9 @@ await check('Live without operator configuration shows honest setup state', asyn
 });
 await check('unknown channel has a not-found state and back link', async () => {
   await goto('/live/does-not-exist');
-  assert.ok(await page.getByText('القناة غير موجودة').isVisible());
+  // The curated list now arrives from /api/iptv/public, so the not-found state
+  // renders after that request: wait for it instead of sampling immediately.
+  await page.getByRole('heading', { name: 'القناة غير موجودة' }).waitFor({ state: 'visible', timeout: 15000 });
   assert.ok(await page.getByRole('link', { name: 'العودة إلى القنوات' }).isVisible());
 });
 await check('theme and language persist across the hybrid router boundary', async () => {
