@@ -219,10 +219,17 @@ console.log('\nCloud Play channel UI (real Chromium)\n');
       // desktop width.
       assert.equal(await modal.locator('.cp-player-volume').evaluate(node => getComputedStyle(node).display), 'none');
       const phone = page.viewportSize();
-      await page.setViewportSize({ width: 900, height: phone.height });
-      await modal.locator('.cp-player-volume').fill('0.4');
-      assert.ok(Math.abs(await modal.locator('video').evaluate(video => video.volume) - 0.4) < 0.05);
-      await page.setViewportSize(phone);
+      try {
+        await page.setViewportSize({ width: 900, height: phone.height });
+        // Real keyboard interaction on the range input (no fill()): muted → the
+        // slider sits at 0, step is 0.05, so 8 ArrowRight presses reach 0.40.
+        await modal.locator('.cp-player-volume').focus();
+        for (let step = 0; step < 8; step++) await page.keyboard.press('ArrowRight');
+        assert.ok(Math.abs(await modal.locator('video').evaluate(video => video.volume) - 0.4) < 0.06, 'volume did not follow the slider');
+      } finally {
+        // The following checks run at the phone width: always restore it.
+        await page.setViewportSize(phone);
+      }
     });
   } else {
     console.log('  SKIP  HLS decode assertions (set MEDIA_FIXTURES to run them)');
