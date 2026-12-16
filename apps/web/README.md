@@ -19,6 +19,12 @@ npm run build -w apps/web
 ## كتالوج Xtream اختياري
 راجع `../../XTREAM_LOCAL_SETUP.md`. أضيفت قراءة تصنيفات وقنوات من خلال الخادم؛ نموذج الإعداد المحلي يسمح بـHTTP بطلب المستخدم، وبيانات الاعتماد فارغة. اختُبرت بخادم وهمي فقط. لا يوجد تشغيل فيديو عبر موصل Xtream، وHTTP يعرّض بيانات الدخول للاعتراض.
 
+## الحساب المجاني وإعداد Supabase
+
+الحساب المجاني يستخدم Supabase Auth وجدولي `cloudplay_favorites` و`cloudplay_progress` مع RLS (`auth.uid() = user_id`). يقرأ المتصفح الإعداد من `NEXT_PUBLIC_SUPABASE_URL` و`NEXT_PUBLIC_SUPABASE_ANON_KEY` وقت البناء، أو من `window.CLOUDPLAY_ACCOUNTS` الذي يرسمه الخادم من متغيرات وقت التشغيل؛ لا يُستخدم `service_role` في المتصفح إطلاقاً. مخطط القاعدة في `../../supabase/migrations/20261105000000_cloudplay_free_account_sync.sql` (قابل للتكرار) ويُطبَّق من SQL Editor.
+
+في Vercel (Production) المطلوب: `NEXT_PUBLIC_SUPABASE_URL` رابط المشروع بصيغة `https://<project-ref>.supabase.co` (وليس نطاق استضافة آخر)، `NEXT_PUBLIC_SUPABASE_ANON_KEY` مفتاح Publishable من المشروع نفسه، و`TMDB_API_KEY` خادمياً فقط. تغيير هذه المتغيرات يحتاج **Redeploy** لأن Next يثبّت `NEXT_PUBLIC_*` وقت البناء؛ وبدون نشر جديد يبقى النشر الحالي على قيمه القديمة.
+
 ## تجربة قائمة Firebase
 من قسم TV اضغط «عرض القنوات» ثم اختر قناة مؤهلة واضغط تشغيل في الفيديو. القائمة عامة، لكن يجب التأكد من حقوق الاستخدام قبل النشر. في الاختبار تأهل رابطان من سبعة وشغلا في Chromium؛ البقية غير مفعلة، والبث يعتمد على توفر المصدر والمتصفح. الروابط المسموح بها تصل للمتصفح وقد تكشف بيانات داخل المسار؛ تجنب استخدامها إن احتوت معلومات حساسة. اختبار التنقية المحلي: `node scripts/firebase-catalog-smoke.js`. لا يوجد proxy أو تجاوز حماية.
 
