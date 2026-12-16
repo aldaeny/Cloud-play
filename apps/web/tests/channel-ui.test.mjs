@@ -322,6 +322,34 @@ console.log('\nCloud Play channel UI (real Chromium)\n');
     assert.ok(geometry.overflow <= 1);
   });
 
+  await check('LTR: the volume slider steps with ArrowRight and drives the video', async () => {
+    await page.locator('.live-card-play').first().click();
+    await page.waitForSelector('[data-testid="player-modal"]');
+    const modal = page.locator('[data-testid="player-modal"]');
+    const slider = modal.locator('.cp-player-volume');
+    assert.equal(await slider.evaluate(node => getComputedStyle(node).direction), 'ltr', 'the English page must not mirror its sliders');
+    await slider.focus();
+    // An LTR slider starts at its maximum: Home drops it to 0, then 8 presses
+    // of the increasing arrow (step 0.05) reach 0.40.
+    await page.keyboard.press('Home');
+    for (let step = 0; step < 8; step++) await page.keyboard.press('ArrowRight');
+    const settled = await page.waitForFunction(() => {
+      const modal = document.querySelector('[data-testid="player-modal"]');
+      const input = modal?.querySelector('.cp-player-volume');
+      const video = modal?.querySelector('video');
+      return Boolean(input && video && Math.abs(video.volume - Number(input.value)) < 1e-6);
+    }, null, { timeout: 3000 }).then(() => true, () => false);
+    const state = await modal.evaluate(node => {
+      const input = node.querySelector('.cp-player-volume');
+      return { slider: Number(input.value), volume: node.querySelector('video').volume };
+    });
+    assert.ok(settled, `the slider and the video volume did not settle: ${state.slider} / ${state.volume}`);
+    assert.ok(Math.abs(state.slider - 0.4) < 1e-6, `the slider did not step with ArrowRight: ${state.slider}`);
+    assert.ok(Math.abs(state.volume - 0.4) < 1e-6, `volume did not follow the slider: ${state.volume}`);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[data-testid="player-modal"]', { state: 'detached' });
+  });
+
   await check('light theme keeps the new controls readable and inside the column', async () => {
     const bounds = await page.evaluate(() => {
       const shell = document.querySelector('main.live-page').getBoundingClientRect();
