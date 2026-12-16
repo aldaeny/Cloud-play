@@ -86,7 +86,10 @@
   animation: cp-player-pop var(--cp-duration-base) var(--cp-ease-spring) both;
 }
 .cp-player-center:hover { background: rgba(28, 34, 50, 0.6); }
-.cp-player-center:active { transform: translate(-50%, -50%) scale(0.94); }
+/* The centre is placed with the `translate` property, so pressing it must use
+   the `scale` property too: a transform translate here would shift it a second
+   time (-100%) and the press would land on the video instead of the button. */
+.cp-player-center:active { scale: 0.94; }
 @keyframes cp-player-pop {
   from { opacity: 0; scale: 0.86; }
   to { opacity: 1; scale: 1; }
