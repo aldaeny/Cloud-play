@@ -98,7 +98,23 @@ jobs:
           npm audit --json > audit-full.json || result=$?
           if [ "${result:-0}" -gt 1 ]; then exit "$result"; fi
           # Production is a strict gate. Full tooling report is retained, not hidden.
-          npm audit --omit=dev --json > audit-production.json
+          production=0
+          npm audit --omit=dev --json > audit-production.json || production=$?
+          # Print the findings so the gate is reviewable from the job log; the
+          # same data stays in the uploaded artifacts. No values are secrets.
+          node -e '
+            const fs = require("node:fs");
+            for (const file of ["audit-production.json", "audit-full.json"]) {
+              const report = JSON.parse(fs.readFileSync(file, "utf8"));
+              const counts = report.metadata?.vulnerabilities ?? {};
+              console.log(`${file}: total=${counts.total ?? "?"} low=${counts.low ?? 0} moderate=${counts.moderate ?? 0} high=${counts.high ?? 0} critical=${counts.critical ?? 0}`);
+              for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) {
+                console.log(`  ${name} ${item.severity} range=${item.range} fix=${JSON.stringify(item.fixAvailable ?? false)} direct=${item.isDirect}`);
+                for (const via of item.via ?? []) if (via && typeof via === "object") console.log(`    via ${via.title} ${via.url ?? ""} sev=${via.severity}`);
+              }
+            }
+          '
+          exit "$production"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
