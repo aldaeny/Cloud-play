@@ -1,5 +1,6 @@
 import { Html, Head, Main, NextScript } from 'next/document';
 import { BOOT_SCRIPT } from '../src/lib/boot';
+import { accountsRuntimeScript } from '../src/lib/supabase';
 
 /**
  * The document opens in Arabic/RTL (the server's reference language) and the
@@ -13,6 +14,8 @@ export default function Document() {
     <Html lang="ar" dir="rtl" suppressHydrationWarning>
       <Head>
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
+        {/* Free accounts: the server's runtime envs reach the browser bundle. */}
+        <script dangerouslySetInnerHTML={{ __html: accountsRuntimeScript() }} />
         <meta name="color-scheme" content="dark light" />
         <meta name="theme-color" content="#05060A" />
       </Head>

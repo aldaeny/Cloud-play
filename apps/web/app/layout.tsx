@@ -5,6 +5,7 @@ import BrandingProvider from '../src/components/brand/BrandingProvider';
 import { loadSiteBranding } from '../src/lib/site-branding.server';
 import { AppProviders } from '../src/lib/use-appearance';
 import { BOOT_SCRIPT } from '../src/lib/boot';
+import { accountsRuntimeScript } from '../src/lib/supabase';
 import AppShell from '../src/components/navigation/AppShell';
 
 const stockMetadata: Metadata = {
@@ -34,6 +35,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
+        {/* Free accounts: the server's runtime envs reach the browser bundle. */}
+        <script dangerouslySetInnerHTML={{ __html: accountsRuntimeScript() }} />
         <meta name="color-scheme" content="dark light" />
       </head>
       <body>
