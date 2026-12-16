@@ -36,6 +36,12 @@
     },
     "@angular-devkit/schematics-cli": {
       "inquirer": "9.3.8"
+    },
+    "jsonwebtoken": {
+      "semver": "7.8.6"
+    },
+    "sharp": {
+      "semver": "7.8.6"
     }
   },
   "dependencies": {
