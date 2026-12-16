@@ -30,6 +30,7 @@ const T = {
     detailsFailed: 'تعذر تجهيز هذا الفيلم. قد لا يحتوي ملفاً قابلاً للتشغيل.',
     source: 'المصدر', archive: 'Internet Archive',
     tmdbNote: 'الاسم والصورة والوصف بالعربية من TMDB عندما تتوفر ترجمة.',
+    tmdbAttribution: 'This product uses the TMDB API but is not endorsed or certified by TMDB. هذا المنتج يستخدم واجهة TMDB البرمجية، لكنه غير معتمد من TMDB.',
     favNote: 'المفضلة محفوظة على هذا الجهاز.',
     moviesPage: 'مكتبة المشغّل',
   },
@@ -46,6 +47,7 @@ const T = {
     detailsFailed: 'This film could not be prepared. It may have no playable file.',
     source: 'Source', archive: 'Internet Archive',
     tmdbNote: 'Arabic name, poster and overview from TMDB when a translation exists.',
+    tmdbAttribution: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
     favNote: 'Favorites are stored on this device.',
     moviesPage: 'Operator library',
   },
@@ -164,6 +166,7 @@ export default function LibraryPage() {
             <button type="button" className={`live-button${favorites.includes(details.id) ? ' selected' : ''}`} aria-pressed={favorites.includes(details.id)} onClick={() => toggleFavorite(details.id)}>{favorites.includes(details.id) ? `★ ${t.removeFav}` : `☆ ${t.addFav}`}</button>
           </div>
           <p className="ptv-note">{t.tmdbNote}</p>
+          <p className="ptv-note ptv-footnote">{t.tmdbAttribution}</p>
         </div>
       </div>
     </section>}
