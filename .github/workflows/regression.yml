@@ -56,7 +56,9 @@ jobs:
       - name: Actual isolated HTTP and generated HLS DASH M3U transport
         run: MEDIA_FIXTURES="$GITHUB_WORKSPACE/.cache/media-fixtures" node apps/api/scripts/test-external-http-protocols.mjs
       - name: Worker rejects uploaded network playlists without connecting
-        run: FFMPEG="$(command -v ffmpeg)" MEDIA_FIXTURES="$GITHUB_WORKSPACE/.cache/media-fixtures" node apps/worker-media/tests/local-media-input.mjs
+        run: |
+          FFMPEG="$(command -v ffmpeg)" MEDIA_FIXTURES="$GITHUB_WORKSPACE/.cache/media-fixtures" node apps/worker-media/tests/local-media-input.mjs
+          node apps/worker-media/tests/bullmq-contract.mjs
       - name: Actual browser decoding, navigation, responsive and CSP regression
         shell: bash
         env:

@@ -1,0 +1,36 @@
+name: Lockfile sync
+# Keeps package-lock.json in step with a workspace manifest change. npm ci is
+# strict, so a dependency edit that lands without its lock refresh would fail
+# every run until the lock matches. This resolves metadata only (no install)
+# and commits the refreshed lock; it never edits a manifest.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/*/package.json'
+      - 'packages/*/package.json'
+permissions:
+  contents: write
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Resolve the lockfile for the current manifests
+        run: npm install --package-lock-only --no-audit --no-fund
+      - name: Commit the refreshed lockfile when it changed
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo 'package-lock.json already matches package.json'
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore(deps): refresh package-lock.json for the manifest change"
+          git push
