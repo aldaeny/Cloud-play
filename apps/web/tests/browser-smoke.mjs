@@ -74,11 +74,16 @@ await check('Live without operator configuration shows honest setup state', asyn
   assert.equal(await page.locator('.live-card').count(), 0);
 });
 await check('unknown channel has a not-found state and back link', async () => {
-  await goto('/live/does-not-exist');
-  // The curated list now arrives from /api/iptv/public, so the not-found state
-  // renders after that request: wait for it instead of sampling immediately.
+  // networkidle is not a state this route reaches reliably: the page issues its
+  // two API reads and aborts them on unmount. Wait for the rendered state, then
+  // follow the back link for real.
+  await page.goto(`${base}/live/does-not-exist`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'القناة غير موجودة' }).waitFor({ state: 'visible', timeout: 15000 });
-  assert.ok(await page.getByRole('link', { name: 'العودة إلى القنوات' }).isVisible());
+  const back = page.getByRole('link', { name: 'العودة إلى القنوات' });
+  assert.ok(await back.isVisible());
+  await back.click();
+  await page.waitForURL('**/live', { timeout: 15000 });
+  await page.getByRole('heading', { name: 'البث المباشر (TV)' }).waitFor({ state: 'visible', timeout: 15000 });
 });
 await check('theme and language persist across the hybrid router boundary', async () => {
   await goto('/movies');
