@@ -486,7 +486,7 @@ for (const width of [375, 1440]) {
     assert.equal(empty.titleFits, true, 'empty state title overflows');
     assert.equal(empty.buttonInside, true, 'empty state action escapes the card');
     assert.ok(empty.buttonHeight >= 44, 'empty state action below 44px touch target');
-    assert.ok(empty.h <= viewport.height * 0.6, `empty state too tall: ${empty.h}px`);
+    assert.ok(empty.h <= (width < 500 ? 812 : 900) * 0.6, `empty state too tall: ${empty.h}px`);
     await catalog.locator('.live-empty .live-button').click();
     await catalog.waitForSelector('.live-card');
     assert.equal(await catalog.locator('.live-empty').count(), 0, 'clearing the search did not restore the catalog');
