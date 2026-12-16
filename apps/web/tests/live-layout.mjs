@@ -95,7 +95,11 @@ for (const viewport of viewports) {
     }, [mode.language, mode.theme]);
     const response = await page.goto(`${base}/live`, { waitUntil: 'networkidle' });
     assert.equal(response?.status(), 200, `${label} /live status`);
-    await page.waitForSelector('.cp-nav-bar');
+    // Desktop (>= 960px) hides the floating dock by design (fixes.css) and the
+    // shared header carries the six destinations instead. The dock stays in the
+    // DOM, so wait for it to be attached and assert its state per width.
+    const dockShown = viewport.width < 960;
+    await page.waitForSelector('.cp-nav-bar', { state: dockShown ? 'visible' : 'attached' });
     await page.waitForTimeout(250);
 
     await check(`${label}: direction, theme and no horizontal overflow`, async () => {
@@ -121,6 +125,18 @@ for (const viewport of viewports) {
     });
 
     await check(`${label}: dock stays fixed while the page scrolls`, async () => {
+      if (!dockShown) {
+        // Desktop design: the dock is hidden and the header nav is the navigation.
+        const state = await page.evaluate(() => ({
+          dock: getComputedStyle(document.querySelector('.cp-global-nav')).display,
+          nav: getComputedStyle(document.querySelector('.app-header-nav')).display,
+          links: [...document.querySelectorAll('.app-header-nav a')].map(a => a.getAttribute('href')),
+        }));
+        assert.equal(state.dock, 'none', 'the dock must stay hidden at this width');
+        assert.equal(state.nav, 'flex', 'the header nav must take over at this width');
+        assert.deepEqual(state.links, ['/', '/movies', '/series', '/live', '/favorites', '/settings']);
+        return;
+      }
       const before = await page.evaluate(() => document.querySelector('.cp-nav-bar').getBoundingClientRect().top);
       await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
       await page.waitForTimeout(200);
@@ -135,6 +151,16 @@ for (const viewport of viewports) {
     });
 
     await check(`${label}: bottom reserve covers the dock incl. the search button`, async () => {
+      if (!dockShown) {
+        // No dock on desktop: the space it used to reserve must be returned.
+        const reserve = await page.evaluate(() => ({
+          padding: parseFloat(getComputedStyle(document.body).paddingBottom),
+          mainPadding: parseFloat(getComputedStyle(document.querySelector('main.live-page')).paddingBottom),
+        }));
+        assert.equal(reserve.padding, 0, `desktop must not reserve dock space: ${reserve.padding}px`);
+        assert.equal(reserve.mainPadding, 0, `main still reserves dock space: ${reserve.mainPadding}px`);
+        return;
+      }
       const reserve = await page.evaluate(dockTop => ({
         padding: parseFloat(getComputedStyle(document.body).paddingBottom),
         dockHeight: window.innerHeight - dockTop,
@@ -149,6 +175,16 @@ for (const viewport of viewports) {
     await check(`${label}: no interactive element is covered at maximum scroll`, async () => {
       await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
       await settleScroll(page);
+      if (!dockShown) {
+        // Desktop: nothing overlays the bottom of the page and every interactive
+        // element ends inside the viewport at maximum scroll.
+        const below = await page.evaluate(() => [...document.querySelectorAll('main.live-page a, main.live-page button, main.live-page select, main.live-page input')]
+          .map(node => ({ text: (node.textContent || node.getAttribute('aria-label') || node.tagName).trim().slice(0, 28), bottom: node.getBoundingClientRect().bottom }))
+          .filter(item => item.bottom > window.innerHeight + 1)
+          .map(item => `${item.text} (${item.bottom.toFixed(1)}px)`));
+        assert.deepEqual(below, [], `below the viewport at maximum scroll: ${below.join(', ')}`);
+        return;
+      }
       const covered = await page.evaluate(dockTop => [...document.querySelectorAll('main.live-page a, main.live-page button, main.live-page select, main.live-page input')]
         .map(node => ({ text: (node.textContent || node.getAttribute('aria-label') || node.tagName).trim().slice(0, 28), bottom: node.getBoundingClientRect().bottom }))
         .filter(item => item.bottom > dockTop + 1)
@@ -161,6 +197,14 @@ for (const viewport of viewports) {
       await settleScroll(page);
       await page.locator('main.live-page > a.live-button').focus();
       await settleScroll(page);
+      if (!dockShown) {
+        const inside = await page.evaluate(() => {
+          const box = document.querySelector('main.live-page > a.live-button').getBoundingClientRect();
+          return box.top >= 0 && box.bottom <= window.innerHeight;
+        });
+        assert.equal(inside, true, 'focused link is outside the viewport');
+        return;
+      }
       const gap = await page.evaluate(dockTop => dockTop - document.querySelector('main.live-page > a.live-button').getBoundingClientRect().bottom,
         await page.evaluate(DOCK_TOP));
       assert.ok(gap >= 0, `focused link sits ${Math.abs(gap).toFixed(1)}px under the dock`);
@@ -249,6 +293,75 @@ for (const viewport of viewports) {
 
     await context.close();
   }
+}
+
+// Desktop widths: the floating dock is hidden from 960px up by design
+// (fixes.css) and the shared header carries the six destinations. Verify the
+// real header links: visible, clickable, navigating and keyboard reachable.
+for (const width of [960, 1280, 1440, 1920]) {
+  const label = `desktop-${width}`;
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  const page = await context.newPage();
+  page.on('pageerror', error => pageErrors.push(`${label}: ${error.message}`));
+  await page.addInitScript(() => {
+    localStorage.setItem('cloudplay-language', 'ar');
+    localStorage.setItem('cloudplay-theme', 'dark');
+    localStorage.setItem('cloudplay-reduce-motion', 'true');
+    localStorage.setItem('cloudplay-dark-return-v1', 'done');
+  });
+  const response = await page.goto(`${base}/live`, { waitUntil: 'networkidle' });
+  assert.equal(response?.status(), 200, `${label} /live status`);
+  await page.waitForTimeout(250);
+
+  await check(`${label}: dock hidden, header nav visible with six links, no overlay or overflow`, async () => {
+    const state = await page.evaluate(() => {
+      const dock = document.querySelector('.cp-global-nav');
+      const nav = document.querySelector('.app-header-nav');
+      const box = nav.getBoundingClientRect();
+      return {
+        dock: dock ? getComputedStyle(dock).display : 'missing',
+        nav: nav ? getComputedStyle(nav).display : 'missing',
+        links: [...nav.querySelectorAll('a')].map(a => ({
+          href: a.getAttribute('href'),
+          w: Math.round(a.getBoundingClientRect().width),
+          h: Math.round(a.getBoundingClientRect().height),
+        })),
+        navLeft: box.left, navRight: box.right,
+        reserve: parseFloat(getComputedStyle(document.body).paddingBottom),
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        dir: document.documentElement.dir,
+      };
+    });
+    assert.equal(state.dock, 'none', 'the desktop dock must stay hidden');
+    assert.equal(state.nav, 'flex', 'the header nav must be visible');
+    assert.deepEqual(state.links.map(l => l.href), ['/', '/movies', '/series', '/live', '/favorites', '/settings']);
+    assert.ok(state.links.every(l => l.w > 8 && l.h > 8), `a header link is not visible: ${JSON.stringify(state.links)}`);
+    assert.ok(state.navLeft >= 0 && state.navRight <= width + 1, 'header nav escapes the viewport');
+    assert.equal(state.reserve, 0, `desktop must not reserve dock space: ${state.reserve}px`);
+    assert.ok(state.overflow <= 1, `overflow ${state.overflow}px`);
+    assert.equal(state.dir, 'rtl');
+  });
+
+  await check(`${label}: header links are keyboard reachable and navigate for real`, async () => {
+    for (const href of ['/movies', '/series', '/favorites', '/settings', '/']) {
+      const link = page.locator(`.app-header-nav a[href="${href}"]`);
+      await link.focus();
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('href')), href, `${href} cannot take focus`);
+      await link.click();
+      await page.waitForURL(url => url.pathname === href, { timeout: 15000 });
+      await page.waitForTimeout(250);
+      const state = await page.evaluate(() => ({
+        heading: (document.querySelector('h1')?.textContent || '').trim(),
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      }));
+      assert.ok(state.heading.length > 0, `${href} rendered no heading`);
+      assert.ok(state.overflow <= 1, `${href} overflow ${state.overflow}px`);
+    }
+    await page.goto(`${base}/live`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(200);
+  });
+
+  await context.close();
 }
 
 // Populated catalog: test-only interception (production still calls the real

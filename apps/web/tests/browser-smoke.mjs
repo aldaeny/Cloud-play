@@ -47,11 +47,23 @@ async function noOverflow(label) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 1, `${label} horizontal overflow ${overflow}px`);
 }
+/** At >= 960px the floating dock is hidden by design (fixes.css) and the shared
+ *  header carries the same six destinations, so click whichever one is shown. */
+async function clickDestination(href) {
+  const width = page.viewportSize()?.width ?? 1440;
+  const within = width >= 960 ? '.app-header-nav' : '.cp-nav-bar';
+  await page.locator(`${within} a[href="${href}"]`).click();
+}
 console.log('\nCloud Play real-browser smoke\n');
 for (const route of ['/', '/movies', '/series', '/live', '/my-tv', '/tv-sources', '/settings', '/favorites']) {
   await check(`GET ${route} renders with persistent navigation`, async () => {
     await goto(route);
-    assert.equal(await page.locator('.cp-nav-bar').count(), 1);
+    // Phones show the floating dock; desktop shows the header nav instead.
+    if (await page.locator('.cp-nav-bar').isVisible()) {
+      assert.equal(await page.locator('.cp-nav-bar').count(), 1);
+    } else {
+      assert.equal(await page.locator('.app-header-nav a').count(), 6, `${route}: no visible navigation`);
+    }
     assert.ok((await page.locator('h1').first().textContent())?.trim().length > 0);
     await noOverflow(route);
   });
@@ -75,7 +87,7 @@ await check('theme and language persist across the hybrid router boundary', asyn
   await page.locator('.app-lang-pill').click();
   await page.locator('[role="menuitemradio"]').filter({ hasText: /English|الإنجليزية/ }).first().click();
   await page.waitForFunction(() => document.documentElement.lang === 'en');
-  await page.locator('.cp-nav-bar a[href="/live"]').click();
+  await clickDestination('/live');
   await page.waitForURL('**/live');
   await page.waitForTimeout(700);
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
@@ -89,18 +101,28 @@ await check('theme and language persist across the hybrid router boundary', asyn
   await page.waitForFunction(() => document.documentElement.lang === 'ar');
 });
 await check('main navigation keeps working after returning to Pages Router', async () => {
-  await page.locator('.cp-nav-bar a[href="/movies"]').click();
+  await clickDestination('/movies');
   await page.waitForURL('**/movies');
   await page.waitForTimeout(700);
   assert.ok(await page.getByRole('heading', { name: 'الأفلام', exact: true }).isVisible());
-  assert.equal(await page.locator('.cp-nav-bar').count(), 1);
+  // The navigation persists across the router boundary: the dock on a phone,
+  // the shared header nav on desktop.
+  assert.equal(await page.locator('.cp-nav-bar, .app-header-nav').count(), 2);
 });
 for (const [name, width, height] of [['mobile', 390, 844], ['tablet', 820, 1180], ['tv', 1920, 1080]]) {
   await check(`${name} viewport ${width}x${height}: Home/Live/Movies have no horizontal overflow`, async () => {
     await page.setViewportSize({ width, height });
     for (const route of ['/', '/live', '/movies']) { await goto(route); await noOverflow(`${name} ${route}`); }
-    const nav = await page.locator('.cp-nav-bar').boundingBox();
-    assert.ok(nav && nav.x >= 0 && nav.x + nav.width <= width + 1, 'navigation dock outside viewport');
+    if (width >= 960) {
+      // Desktop: the dock is hidden by design and the header nav is the visible one.
+      assert.equal(await page.locator('.cp-global-nav').evaluate(node => getComputedStyle(node).display), 'none', 'desktop dock must be hidden');
+      assert.equal(await page.locator('.app-header-nav a').count(), 6, 'header nav must list the six destinations');
+      const nav = await page.locator('.app-header-nav').boundingBox();
+      assert.ok(nav && nav.x >= 0 && nav.x + nav.width <= width + 1, 'header nav outside viewport');
+    } else {
+      const nav = await page.locator('.cp-nav-bar').boundingBox();
+      assert.ok(nav && nav.x >= 0 && nav.x + nav.width <= width + 1, 'navigation dock outside viewport');
+    }
   });
 }
 await page.setViewportSize({ width: 1440, height: 1000 });

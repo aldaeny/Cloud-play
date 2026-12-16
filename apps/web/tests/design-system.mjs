@@ -249,7 +249,8 @@ await check('the page never throws while switching everything at once', async ()
   await page.locator('.app-theme-btn').click();
   await page.locator('[role="menuitemradio"]', { hasText: 'Light' }).first().click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
-  await page.locator('.cp-nav-bar a[href="/live"]').click();
+  // Desktop width: the shared header nav is the visible navigation here.
+  await page.locator('.app-header-nav a[href="/live"]').click();
   await page.waitForURL('**/live');
   await page.waitForTimeout(600);
   assert.deepEqual(errors, [], `page errors: ${errors.join(' | ')}`);
