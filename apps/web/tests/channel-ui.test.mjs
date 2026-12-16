@@ -213,8 +213,16 @@ console.log('\nCloud Play channel UI (real Chromium)\n');
       assert.equal(await modal.locator('video').evaluate(video => video.paused), true);
       await modal.getByRole('button', { name: 'كتم الصوت' }).click();
       assert.equal(await modal.locator('video').evaluate(video => video.muted), true);
+      // The volume slider is hidden on phones by design (player.css hides
+      // .cp-player-volume at <= 640px: the hardware buttons own volume there).
+      // Assert that design at the phone width, then exercise the slider at a
+      // desktop width.
+      assert.equal(await modal.locator('.cp-player-volume').evaluate(node => getComputedStyle(node).display), 'none');
+      const phone = page.viewportSize();
+      await page.setViewportSize({ width: 900, height: phone.height });
       await modal.locator('.cp-player-volume').fill('0.4');
       assert.ok(Math.abs(await modal.locator('video').evaluate(video => video.volume) - 0.4) < 0.05);
+      await page.setViewportSize(phone);
     });
   } else {
     console.log('  SKIP  HLS decode assertions (set MEDIA_FIXTURES to run them)');
