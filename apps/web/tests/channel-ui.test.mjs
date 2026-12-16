@@ -217,15 +217,37 @@ console.log('\nCloud Play channel UI (real Chromium)\n');
       // .cp-player-volume at <= 640px: the hardware buttons own volume there).
       // Assert that design at the phone width, then exercise the slider at a
       // desktop width.
-      assert.equal(await modal.locator('.cp-player-volume').evaluate(node => getComputedStyle(node).display), 'none');
+      const slider = modal.locator('.cp-player-volume');
+      assert.equal(await slider.evaluate(node => getComputedStyle(node).display), 'none');
       const phone = page.viewportSize();
       try {
         await page.setViewportSize({ width: 900, height: phone.height });
         // Real keyboard interaction on the range input (no fill()): muted → the
-        // slider sits at 0, step is 0.05, so 8 ArrowRight presses reach 0.40.
-        await modal.locator('.cp-player-volume').focus();
-        for (let step = 0; step < 8; step++) await page.keyboard.press('ArrowRight');
-        assert.ok(Math.abs(await modal.locator('video').evaluate(video => video.volume) - 0.4) < 0.06, 'volume did not follow the slider');
+        // slider sits at 0 and the step is 0.05, so 8 presses on the arrow that
+        // raises the value reach 0.40. The slider is a `.cp-slider` on an Arabic
+        // page, and the design mirrors sliders with the reading direction
+        // (rtl.css: :root[dir='rtl'] .cp-slider { direction: rtl }), so the
+        // browser maps the increasing arrow to ArrowLeft there.
+        const mirrored = await slider.evaluate(node => getComputedStyle(node).direction === 'rtl');
+        assert.equal(mirrored, true, 'the Arabic page must mirror its sliders');
+        await slider.focus();
+        for (let step = 0; step < 8; step++) await page.keyboard.press(mirrored ? 'ArrowLeft' : 'ArrowRight');
+        // The slider is controlled: after each press React writes the video's
+        // volume back into the slider once the volumechange event returns.
+        // Wait for that round-trip so the assertion reads a settled control.
+        let state = null;
+        for (let attempt = 0; attempt < 40 && !state; attempt++) {
+          const reading = await modal.evaluate(node => {
+            const input = node.querySelector('.cp-player-volume');
+            const video = node.querySelector('video');
+            return { slider: Number(input.value), volume: video.volume };
+          });
+          if (Math.abs(reading.volume - reading.slider) < 1e-6) state = reading;
+          else await page.waitForTimeout(50);
+        }
+        assert.ok(state, 'volume did not follow the slider');
+        assert.ok(Math.abs(state.slider - 0.4) < 1e-6, `the slider did not step with the keyboard: ${state.slider}`);
+        assert.ok(Math.abs(state.volume - 0.4) < 1e-6, `volume did not follow the slider: ${state.volume}`);
       } finally {
         // The following checks run at the phone width: always restore it.
         await page.setViewportSize(phone);

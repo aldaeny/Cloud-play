@@ -210,85 +210,86 @@ for (const viewport of viewports) {
       assert.ok(gap >= 0, `focused link sits ${Math.abs(gap).toFixed(1)}px under the dock`);
     });
 
-    await check(`${label}: category rail scrolls, keeps chip size and never clips its ends`, async () => {
-      const rail = await page.evaluate(async () => {
-        const strip = document.querySelector('.live-categories');
-        const chips = [...strip.children];
-        const rtl = getComputedStyle(strip).direction === 'rtl';
-        const box = () => strip.getBoundingClientRect();
-        const overflowBefore = document.documentElement.scrollWidth - window.innerWidth;
-        strip.scrollLeft = 0;
-        await new Promise(resolve => setTimeout(resolve, 120));
-        const first = chips[0].getBoundingClientRect();
-        const startInset = rtl ? box().right - first.right : first.left - box().left;
-        strip.scrollLeft = rtl ? -strip.scrollWidth : strip.scrollWidth;
-        await new Promise(resolve => setTimeout(resolve, 120));
-        const last = chips[chips.length - 1].getBoundingClientRect();
-        const endInset = rtl ? last.left - box().left : box().right - last.right;
-        const moved = strip.scrollLeft !== 0;
-        strip.scrollLeft = 0;
+    // No operator playlist is configured in tests, so /live renders the open
+    // source tiers (app/live/page.tsx): the licensed filters and category rail
+    // only exist once a catalog is connected (covered by the catalog block).
+    await check(`${label}: the source switch keeps its three tiers inside the column`, async () => {
+      const state = await page.evaluate(() => {
+        const main = document.querySelector('main.live-page');
+        const group = document.querySelector('.live-mode');
+        if (!main || !group) return null;
+        const shell = main.getBoundingClientRect();
         return {
-          startInset, endInset, moved, rtl,
-          scrollable: strip.scrollWidth > strip.clientWidth,
-          shrink: getComputedStyle(chips[0]).flexShrink,
-          chipClipped: chips.some(chip => chip.scrollWidth > chip.clientWidth + 1),
-          active: chips.filter(chip => chip.getAttribute('aria-pressed') === 'true').length,
-          overflowDelta: (document.documentElement.scrollWidth - window.innerWidth) - overflowBefore,
+          shell: { left: shell.left, right: shell.right },
+          tabs: [...group.querySelectorAll('.live-mode-tab')].map(node => {
+            const box = node.getBoundingClientRect();
+            const title = node.querySelector('strong');
+            return { x: box.x, right: box.right, h: box.height, title: title.textContent.trim(), clipped: title.scrollWidth > title.clientWidth + 1 };
+          }),
         };
       });
-      assert.equal(rail.rtl, mode.language === 'ar');
-      assert.ok(rail.scrollable, 'rail is not horizontally scrollable');
-      assert.ok(rail.moved, 'rail did not scroll');
-      assert.equal(rail.shrink, '0', 'chips are allowed to shrink');
-      assert.equal(rail.chipClipped, false, 'a chip clips its own label');
-      assert.equal(rail.active, 1, 'active category highlight lost');
-      assert.ok(rail.startInset >= 0, `first chip clipped by ${Math.abs(rail.startInset).toFixed(1)}px`);
-      assert.ok(rail.endInset >= 0, `last chip clipped by ${Math.abs(rail.endInset).toFixed(1)}px`);
-      assert.ok(rail.overflowDelta <= 1, `rail scrolling widened the page by ${rail.overflowDelta}px`);
-    });
-
-    await check(`${label}: filter fields stay aligned and legible`, async () => {
-      const fields = await page.evaluate(() => [...document.querySelectorAll('.live-filter-row label')].map(node => {
-        const box = node.getBoundingClientRect();
-        const select = node.querySelector('select');
-        return { x: box.x, y: box.y, w: box.width, h: box.height, control: select.getBoundingClientRect().height, right: box.right };
-      }));
-      // Sort moved to the results toolbar (SortDropdown); the row keeps Country + Quality.
-      assert.equal(fields.length, 2);
-      assert.equal(await page.locator('.live-toolbar [aria-haspopup="listbox"]').count(), 1, 'sort dropdown missing from the toolbar');
-      assert.equal(await page.locator('.live-toolbar [role="group"] button').count(), 2, 'view-mode toggle missing');
-      const shell = await page.evaluate(() => document.querySelector('main.live-page').getBoundingClientRect());
-      for (const field of fields) {
-        assert.ok(field.control >= 44, `select shorter than 44px: ${field.control}`);
-        assert.ok(field.x >= shell.x - 1 && field.right <= shell.right + 1, 'filter escapes the content column');
+      assert.ok(state, 'the live page has no source switch (open sources missing)');
+      assert.equal(state.tabs.length, 3, 'the source switch lost a tier');
+      assert.deepEqual(state.tabs.map(tab => tab.title), mode.language === 'ar'
+        ? ['قنوات منتقاة', 'الدليل العالمي', 'سيرفر Xtream']
+        : ['Curated channels', 'World directory', 'Xtream Server']);
+      for (const tab of state.tabs) {
+        assert.ok(tab.x >= state.shell.left - 1 && tab.right <= state.shell.right + 1, 'a source tier escapes the content column');
+        assert.ok(tab.h >= 44, `a source tier is shorter than 44px: ${tab.h}`);
+        assert.equal(tab.clipped, false, `a source tier clips its title: ${tab.title}`);
       }
-      assert.equal(fields[0].y, fields[1].y, 'country/quality not on one row');
-      assert.ok(Math.abs(fields[0].w - fields[1].w) <= 1, 'country/quality widths differ');
     });
 
-    await check(`${label}: empty-state card fits the column and keeps its message`, async () => {
-      const card = await page.evaluate(() => {
-        const node = document.querySelector('.live-empty');
-        if (!node) return null;
+    await check(`${label}: the open-source panel keeps its message and fits the column`, async () => {
+      const panel = await page.evaluate(() => {
+        const main = document.querySelector('main.live-page');
+        const node = document.querySelector('.live-open-sources');
+        if (!main || !node) return null;
+        const shell = main.getBoundingClientRect();
         const box = node.getBoundingClientRect();
-        const button = node.querySelector('.live-button').getBoundingClientRect();
-        const heading = node.querySelector('h2');
+        const title = node.querySelector('h2');
+        const copy = node.querySelector('p');
         return {
-          x: box.x, right: box.right, w: box.width, h: box.height,
-          title: heading.textContent.trim(),
-          titleFits: heading.scrollWidth <= heading.clientWidth + 1,
-          buttonInside: button.left >= box.left && button.right <= box.right && button.bottom <= box.bottom,
-          buttonHeight: button.height,
+          shell: { left: shell.left, right: shell.right },
+          x: box.x, right: box.right,
+          title: title.textContent.trim(),
+          titleFits: title.scrollWidth <= title.clientWidth + 1,
+          copyFits: copy.scrollWidth <= copy.clientWidth + 1,
+          copy: copy.textContent.trim(),
         };
       });
-      assert.ok(card, 'empty state missing (operator source must stay unconfigured in tests)');
-      assert.equal(card.title, mode.language === 'ar' ? 'لم تُربط قائمة قنوات مرخّصة بعد' : 'No licensed channel list is connected yet');
-      const shell = await page.evaluate(() => document.querySelector('main.live-page').getBoundingClientRect());
-      assert.ok(card.x >= shell.x - 1 && card.right <= shell.right + 1, 'card escapes the content column');
-      assert.equal(card.titleFits, true, 'card title overflows');
-      assert.equal(card.buttonInside, true, 'card action escapes the card');
-      assert.ok(card.buttonHeight >= 44, 'card action below 44px touch target');
-      assert.ok(card.h <= viewport.height * 0.6, `card too tall: ${card.h}px`);
+      assert.ok(panel, 'open-source state missing (operator source must stay unconfigured in tests)');
+      assert.equal(panel.title, mode.language === 'ar' ? 'قنوات مباشرة مفتوحة للجميع' : 'Open live TV for everyone');
+      assert.ok(panel.copy.length > 0, 'the open-source panel lost its message');
+      assert.ok(panel.x >= panel.shell.left - 1 && panel.right <= panel.shell.right + 1, 'the open-source panel escapes the content column');
+      assert.equal(panel.titleFits, true, 'the open-source title overflows');
+      assert.equal(panel.copyFits, true, 'the open-source copy overflows');
+    });
+
+    await check(`${label}: public channels and the satellite reference fit the column`, async () => {
+      const state = await page.evaluate(() => {
+        const main = document.querySelector('main.live-page');
+        if (!main) return null;
+        const shell = main.getBoundingClientRect();
+        const boxes = selector => [...document.querySelectorAll(selector)].map(node => {
+          const box = node.getBoundingClientRect();
+          return { x: box.x, right: box.right, clipped: node.scrollWidth > node.clientWidth + 1 };
+        });
+        return {
+          shell: { left: shell.left, right: shell.right },
+          cards: boxes('.ptv-card'),
+          fta: boxes('.fta-card'),
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      assert.ok(state, 'the live page is missing');
+      assert.ok(state.cards.length > 0, 'public channels did not render');
+      assert.ok(state.fta.length > 0, 'the satellite reference did not render');
+      for (const item of [...state.cards, ...state.fta]) {
+        assert.ok(item.x >= state.shell.left - 1 && item.right <= state.shell.right + 1, 'a public source card escapes the content column');
+      }
+      assert.ok(state.cards.every(card => !card.clipped), 'a public channel card clips its content');
+      assert.ok(state.overflow <= 1, `public sources widen the page: ${state.overflow}px`);
     });
 
     await context.close();
@@ -396,6 +397,99 @@ for (const width of [375, 1440]) {
     assert.equal(state.legacy, 0, 'Live still uses the Home class name');
     assert.ok(state.overflow <= 1, `catalog overflow ${state.overflow}px`);
     assert.ok(state.cards.every(value => value <= 1), 'a channel card clips its content');
+  });
+
+  // The licensed filters, the category rail and the filtered empty state only
+  // exist once an operator playlist is connected; this fixture is that state.
+  await check(`catalog ${width}px: filters, category rail and the empty search state fit the column`, async () => {
+    await catalog.goto(`${base}/live`, { waitUntil: 'networkidle' });
+    await catalog.waitForSelector('.live-filters');
+    await catalog.waitForSelector('.live-card');
+    const layout = await catalog.evaluate(async () => {
+      const shell = document.querySelector('main.live-page').getBoundingClientRect();
+      const strip = document.querySelector('.live-categories');
+      const chips = [...strip.children];
+      const rtl = getComputedStyle(strip).direction === 'rtl';
+      const box = () => strip.getBoundingClientRect();
+      const overflowBefore = document.documentElement.scrollWidth - window.innerWidth;
+      strip.scrollLeft = 0;
+      await new Promise(resolve => setTimeout(resolve, 120));
+      const first = chips[0].getBoundingClientRect();
+      const startInset = rtl ? box().right - first.right : first.left - box().left;
+      strip.scrollLeft = rtl ? -strip.scrollWidth : strip.scrollWidth;
+      await new Promise(resolve => setTimeout(resolve, 120));
+      const last = chips[chips.length - 1].getBoundingClientRect();
+      const endInset = rtl ? last.left - box().left : box().right - last.right;
+      const moved = strip.scrollLeft !== 0;
+      strip.scrollLeft = 0;
+      const fields = [...document.querySelectorAll('.live-filter-row label')].map(node => {
+        const label = node.getBoundingClientRect();
+        const select = node.querySelector('select').getBoundingClientRect();
+        return { x: label.x, right: label.right, y: label.y, w: label.width, control: select.height };
+      });
+      return {
+        shell: { left: shell.left, right: shell.right },
+        rail: { x: box().x, right: box().right },
+        scrollable: strip.scrollWidth > strip.clientWidth,
+        moved, rtl, startInset, endInset,
+        shrink: getComputedStyle(chips[0]).flexShrink,
+        chipClipped: chips.some(chip => chip.scrollWidth > chip.clientWidth + 1),
+        chipHeight: Math.min(...chips.map(chip => chip.getBoundingClientRect().height)),
+        active: chips.filter(chip => chip.getAttribute('aria-pressed') === 'true').length,
+        overflowDelta: (document.documentElement.scrollWidth - window.innerWidth) - overflowBefore,
+        fields,
+      };
+    });
+    assert.equal(layout.rtl, true);
+    assert.ok(layout.scrollable || width >= 960, 'category rail does not scroll on a phone');
+    if (layout.scrollable) assert.ok(layout.moved, 'category rail did not scroll');
+    assert.equal(layout.shrink, '0', 'chips are allowed to shrink');
+    assert.equal(layout.chipClipped, false, 'a chip clips its own label');
+    assert.ok(layout.chipHeight >= 42, `chip shorter than its 42px target: ${layout.chipHeight}`);
+    assert.equal(layout.active, 1, 'active category highlight lost');
+    assert.ok(layout.startInset >= 0, `first chip clipped by ${Math.abs(layout.startInset).toFixed(1)}px`);
+    assert.ok(layout.endInset >= 0, `last chip clipped by ${Math.abs(layout.endInset).toFixed(1)}px`);
+    assert.ok(layout.overflowDelta <= 1, `rail scrolling widened the page by ${layout.overflowDelta}px`);
+    assert.ok(layout.rail.x >= layout.shell.left - 1 && layout.rail.right <= layout.shell.right + 1, 'category rail escapes the content column');
+    // Sort moved to the results toolbar (SortDropdown); the row keeps Country + Quality.
+    assert.equal(layout.fields.length, 2, 'country/quality filters missing');
+    assert.equal(await catalog.locator('.live-toolbar [aria-haspopup="listbox"]').count(), 1, 'sort dropdown missing from the toolbar');
+    assert.equal(await catalog.locator('.live-toolbar [role="group"] button').count(), 2, 'view-mode toggle missing');
+    for (const field of layout.fields) {
+      assert.ok(field.control >= 44, `select shorter than 44px: ${field.control}`);
+      assert.ok(field.x >= layout.shell.left - 1 && field.right <= layout.shell.right + 1, 'filter escapes the content column');
+    }
+    assert.equal(layout.fields[0].y, layout.fields[1].y, 'country/quality not on one row');
+    assert.ok(Math.abs(layout.fields[0].w - layout.fields[1].w) <= 1, 'country/quality widths differ');
+
+    // A search with no match shows the honest empty state inside the column,
+    // and its action brings the whole catalog back.
+    await catalog.locator('.live-search input').fill('zzzz لا نتائج');
+    await catalog.waitForSelector('.live-empty');
+    const empty = await catalog.evaluate(() => {
+      const shell = document.querySelector('main.live-page').getBoundingClientRect();
+      const node = document.querySelector('.live-empty');
+      const box = node.getBoundingClientRect();
+      const button = node.querySelector('.live-button').getBoundingClientRect();
+      const heading = node.querySelector('h2');
+      return {
+        shell: { left: shell.left, right: shell.right },
+        x: box.x, right: box.right, h: box.height,
+        title: heading.textContent.trim(),
+        titleFits: heading.scrollWidth <= heading.clientWidth + 1,
+        buttonInside: button.left >= box.left && button.right <= box.right && button.bottom <= box.bottom,
+        buttonHeight: button.height,
+      };
+    });
+    assert.equal(empty.title, 'لا توجد قنوات مطابقة');
+    assert.ok(empty.x >= empty.shell.left - 1 && empty.right <= empty.shell.right + 1, 'empty state escapes the content column');
+    assert.equal(empty.titleFits, true, 'empty state title overflows');
+    assert.equal(empty.buttonInside, true, 'empty state action escapes the card');
+    assert.ok(empty.buttonHeight >= 44, 'empty state action below 44px touch target');
+    assert.ok(empty.h <= viewport.height * 0.6, `empty state too tall: ${empty.h}px`);
+    await catalog.locator('.live-empty .live-button').click();
+    await catalog.waitForSelector('.live-card');
+    assert.equal(await catalog.locator('.live-empty').count(), 0, 'clearing the search did not restore the catalog');
   });
 
   await check(`catalog ${width}px: detail panels are stacked blocks, not the Home hero flex row`, async () => {
