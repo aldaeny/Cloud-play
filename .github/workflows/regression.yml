@@ -2,6 +2,8 @@ name: Isolated application regression
 on:
   workflow_call:
   workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
