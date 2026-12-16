@@ -8,7 +8,10 @@ import { ArrowRight, Share2, Star, RotateCcw, Tv } from 'lucide-react';
 import { VideoPlayer } from '../../../src/components/player/VideoPlayer';
 import type { Channel, EPGProgram } from '../../../src/types/channel';
 import { adaptPublicChannel, fetchChannels, fetchEPG } from '../../../src/lib/channels';
-import { PUBLIC_CHANNELS } from '../../../src/server/public-tv';
+// Type only: the curated list itself is server-only. Its rows carry the
+// protected /api/external/<id>/manifest paths and are fetched from
+// /api/iptv/public, so no broadcaster stream address ships in this bundle.
+import type { PublicChannel } from '../../../src/server/public-tv';
 import { WatchHistory } from '../../../src/lib/storage';
 import { useChannelFavorites } from '../../../src/lib/use-channel-library';
 import { CATEGORIES } from '../../../src/constants/categories';
@@ -21,6 +24,7 @@ export default function ChannelDetailPage() {
   const rawId = params?.id;
   const id = typeof rawId === 'string' ? rawId : '';
   const [channels, setChannels] = useState<Channel[]>([]);
+  const [curated, setCurated] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -37,18 +41,30 @@ export default function ChannelDetailPage() {
   const ar = prefs.language === 'ar';
   // A deep-linked curated channel (from search results, say) must open even
   // when the operator playlist is unavailable or does not carry its id: the
-  // curated list is static data that ships with the site itself.
-  const curated = PUBLIC_CHANNELS.find(item => item.id === id);
-  const channel = channels.find(item => item.id === id) ?? (curated ? adaptPublicChannel(curated) : null);
+  // curated list comes from /api/iptv/public with protected stream paths.
+  const channel = channels.find(item => item.id === id) ?? curated.find(item => item.id === id) ?? null;
   useEffect(() => {
     const controller = new AbortController();
-    void fetchChannels(controller.signal).then(data => {
-      if (!controller.signal.aborted) { setChannels(data); setLoading(false); setFailed(false); }
-    }).catch(() => {
-      // The playlist endpoint is operator-only on the public tier; the page
-      // stays alive whenever the id matches a curated channel's static entry.
+    void (async () => {
+      try {
+        const data = await fetchChannels(controller.signal);
+        if (controller.signal.aborted) return;
+        setChannels(data);
+        setFailed(false);
+      } catch {
+        // The playlist endpoint is operator-only on the public tier; the page
+        // stays alive whenever the id matches a curated channel entry.
+      }
+      // Curated free-to-air rows come from the server with protected stream
+      // paths, so a deep link to one works without the operator playlist.
+      try {
+        const response = await fetch('/api/iptv/public', { signal: controller.signal });
+        const body = (await response.json()) as { data?: PublicChannel[] };
+        if (controller.signal.aborted) return;
+        if (response.ok && Array.isArray(body.data)) setCurated(body.data.map(adaptPublicChannel));
+      } catch { /* The curated list is optional for this page. */ }
       if (!controller.signal.aborted) setLoading(false);
-    });
+    })();
     return () => controller.abort();
   }, [attempt]);
   useEffect(() => { if (channel) WatchHistory.add(channel); }, [channel]);
@@ -72,7 +88,7 @@ export default function ChannelDetailPage() {
   if (failed || !channel) return <main className="live-page shell"><div className="live-empty" role="status"><Tv size={36} aria-hidden="true"/><h1>{failed ? (ar ? 'تعذر تحميل القناة' : 'Could not load channel') : (ar ? 'القناة غير موجودة' : 'Channel not found')}</h1><p>{failed ? (ar ? 'تحقق من الشبكة ثم أعد المحاولة.' : 'Check your network and try again.') : (ar ? 'قد تكون القناة أُزيلت من المصدر أو الرابط غير صحيح.' : 'The channel may have been removed, or this link is incorrect.')}</p><div className="live-actions">{failed && <button type="button" className="live-button primary" onClick={() => { setLoading(true); setAttempt(value => value + 1); }}><RotateCcw size={17}/>{ar ? 'إعادة المحاولة' : 'Try again'}</button>}{back}</div></div></main>;
   const isFavorite = favorites.includes(channel.id);
   const programs = (guide[channel.epgId] ?? []).filter(program => Date.parse(program.end) > guideTime);
-  const related = (channels.length ? channels : (curated ? PUBLIC_CHANNELS.map(adaptPublicChannel) : [])).filter(item => item.id !== channel.id && item.playable && (item.category === channel.category || (channel.countryCode && item.countryCode === channel.countryCode))).slice(0, 6);
+  const related = (channels.length ? channels : curated).filter(item => item.id !== channel.id && item.playable && (item.category === channel.category || (channel.countryCode && item.countryCode === channel.countryCode))).slice(0, 6);
   const time = (value: string) => new Date(value).toLocaleTimeString(ar ? 'ar-IQ' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Baghdad' });
   return <main className="live-page shell">
     {back}
