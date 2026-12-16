@@ -219,6 +219,25 @@ if (mediaDir) {
     await page.waitForTimeout(400);
     assert.equal(await page.locator('.cp-player video').evaluate(v => v.paused), false);
   });
+  await check('player controls hide while playing and return on hover and focus', async () => {
+    await goto('/live/fixture-mp4');
+    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 30000 });
+    if (await page.locator('.cp-player').getAttribute('data-playback-status') === 'blocked') await page.locator('.cp-player-status button').click();
+    await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3 && !v.paused; }, null, { timeout: 15000 });
+    // Idle playback hides the controls after 3.5s: they are not clickable then.
+    await page.waitForFunction(() => document.querySelector('.cp-player')?.dataset.controlsHidden === 'true', null, { timeout: 10000 });
+    assert.equal(await page.locator('.cp-player-bottom').evaluate(node => getComputedStyle(node).pointerEvents), 'none');
+    // A pointer move brings them back (hover reveal).
+    await page.locator('.cp-player').hover();
+    await page.waitForFunction(() => document.querySelector('.cp-player')?.dataset.controlsHidden === 'false', null, { timeout: 5000 });
+    assert.notEqual(await page.locator('.cp-player-bottom').evaluate(node => getComputedStyle(node).pointerEvents), 'none');
+    // Idle hides them again; keyboard focus reveals them and keeps them up.
+    await page.waitForFunction(() => document.querySelector('.cp-player')?.dataset.controlsHidden === 'true', null, { timeout: 10000 });
+    await page.locator('.cp-player').focus();
+    await page.waitForFunction(() => document.querySelector('.cp-player')?.dataset.controlsHidden === 'false', null, { timeout: 5000 });
+    await page.waitForTimeout(4200);
+    assert.equal(await page.locator('.cp-player').getAttribute('data-controls-hidden'), 'false', 'controls hid while focus stayed inside the player');
+  });
   await check('broken stream shows error and retry re-attaches without reloading page', async () => {
     await page.route('**/__fixtures/hls/master.m3u8', route => route.fulfill({ status: 500, body: 'fixture outage' }));
     await goto('/live/fixture-hls');
