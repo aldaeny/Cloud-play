@@ -111,6 +111,11 @@ const importRoute = req('./pages/api/playlist/import.js').default;
 const streamRoute = req('./pages/api/playlist/stream.js').default;
 
 process.env.PLAYLIST_PROXY_SECRET = SECRET;
+// The route checks below exercise the operator-gated mode: without
+// FREE_ACCESS='false' the owner gate short-circuits to the public viewer and
+// its fail-closed assertions (401/503, no provider calls) cannot run. Scoped
+// to this suite only; the default deployment mode is untouched.
+process.env.FREE_ACCESS = 'false';
 
 // Resolve every hostname to a public address unless a test overrides it.
 const dns = req('node:dns/promises');
@@ -554,6 +559,7 @@ try {
     assert.equal(res.headers['x-content-type-options'], 'nosniff');
   });
 } finally {
+  delete process.env.FREE_ACCESS;
   globalThis.fetch = realFetch;
   dns.lookup = realLookup;
   rmSync(out, { recursive: true, force: true });
