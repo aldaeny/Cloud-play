@@ -170,6 +170,10 @@ if (mediaDir) {
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 30000 });
     if (await page.locator('.cp-player').getAttribute('data-playback-status') === 'blocked') await page.locator('.cp-player-status button').click();
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 15000 });
+    // The controls auto-hide 3.5s into playback (pointer-events: none), so a
+    // click would land on the video. Focusing the player reveals them and
+    // keeps them up while focus stays inside — what a keyboard user does.
+    await page.locator('.cp-player').focus();
     await page.getByRole('button', { name: 'إعدادات المشغّل' }).click();
     const selects = page.locator('.cp-player-settings select');
     assert.equal(await selects.count(), 3);
@@ -206,10 +210,12 @@ if (mediaDir) {
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.readyState >= 3; }, null, { timeout: 30000 });
     if (await page.locator('.cp-player').getAttribute('data-playback-status') === 'blocked') await page.locator('.cp-player-status button').click();
     await page.waitForFunction(() => { const v = document.querySelector('.cp-player video'); return v && v.currentTime > 0.3; }, null, { timeout: 15000 });
+    // Controls auto-hide while playing; focus keeps them up for the clicks.
+    await page.locator('.cp-player').focus();
     await page.getByRole('button', { name: 'إيقاف مؤقت' }).click();
     assert.equal(await page.locator('.cp-player video').evaluate(v => v.paused), true);
-    // The centre overlay and the control-bar key both carry the "play" label.
-    await page.getByRole('button', { name: 'تشغيل', exact: true }).first().click();
+    // Paused: the centre overlay is the play control (the bottom key shares the label).
+    await page.locator('.cp-player-center').click();
     await page.waitForTimeout(400);
     assert.equal(await page.locator('.cp-player video').evaluate(v => v.paused), false);
   });
