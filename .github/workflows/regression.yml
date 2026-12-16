@@ -104,7 +104,7 @@ jobs:
           # same data stays in the uploaded artifacts. No values are secrets.
           node -e '
             const fs = require("node:fs");
-            for (const file of ["audit-production.json", "audit-full.json"]) {
+            for (const file of ["audit-full.json", "audit-production.json"]) {
               const report = JSON.parse(fs.readFileSync(file, "utf8"));
               const counts = report.metadata?.vulnerabilities ?? {};
               console.log(`${file}: total=${counts.total ?? "?"} low=${counts.low ?? 0} moderate=${counts.moderate ?? 0} high=${counts.high ?? 0} critical=${counts.critical ?? 0}`);

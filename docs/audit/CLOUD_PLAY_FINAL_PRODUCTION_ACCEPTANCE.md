@@ -36,7 +36,8 @@
 | [49866348870](https://github.com/aldaeny/Cloud-play/actions/runs/49866348870/job/153664459131) | `cc14813` | Web and Admin contract/socket (private-media-session) + Audit | اختبار: `&session=1` مربوط بالجلسة — أُصلح في `1d985ae` |
 | [49867121707](https://github.com/aldaeny/Cloud-play/actions/runs/49867121707/job/153667197676) | `1d985ae` | Web and Admin contract/socket (design: لا Chromium) + Audit | ترتيب CI: نقل design/brand لمرحلة المتصفح — `f3354bd` |
 | [49867790922](https://github.com/aldaeny/Cloud-play/actions/runs/49867790922/job/153669564387) | `f3354bd` | **Inspect built browser assets** (`check-protected-media-assets.mjs`) + Audit | **تطبيق**: صفحة القناة (client) استوردت `PUBLIC_CHANNELS` → روابط بثّ في bundle المتصفح — أُصلح في `cfedb59` |
-| قيد التشغيل | `da1772d` | — | application job `153686061851` (تجاوز نقطة الفشل السابقة) — **لم يكتمل بعد** |
+| [49872454377](https://github.com/aldaeny/Cloud-play/actions/runs/49872454377/job/153686061851) | `da1772d` | **Install isolated browser and original media fixture tooling**: `ffmpeg_install` → `curl: (22) … 404` | **أداة CI**: وسم `autobuild-2026-11-07-12-47` حُذف من FFmpeg-Builds (API يرجع 404) — أُصلح في `6613f59` (أصل 8.1 من `latest` + التحقق من `checksums.sha256` المنشور مع الإصدار). **فحص الأصول نجح هنا**: Chromium 145.0.7632.6 نُزّل وأُطلق فعلياً (`browser_install PASS`) |
+| قيد التشغيل | `6613f59` | — | application job `153690127332` — **لم يكتمل بعد** |
 
 **ما نجح ومُثبت في 49867790922 (f3354bd) قبل نقطة الفشل:** Offline ops/evidence tests، mTLS ingress (35 PASS في pinned-fetch لاحقاً)، Viewer white label، API behavioral suites، **Web and Admin contract/socket (19 حزمة متصلة)**، **TypeScript and lint ×3** (تحذيرات `<img>`/hooks فقط، لا أخطاء)، **Production builds لكل الـ workspaces** (web + admin + api + worker). ثم فشل فحص الأصول المنشورة.
 
