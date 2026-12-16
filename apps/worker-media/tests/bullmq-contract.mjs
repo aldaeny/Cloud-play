@@ -8,14 +8,23 @@
  * and no job is dispatched.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '../../..');
-const pkg = JSON.parse(readFileSync(path.join(root, 'node_modules/bullmq/package.json'), 'utf8'));
+const workerRoot = path.resolve(here, '..');
+const root = path.resolve(workerRoot, '../..');
+
+// npm may hoist bullmq to the repo root or keep it beside the workspace.
+const candidates = [
+  path.join(workerRoot, 'node_modules/bullmq/package.json'),
+  path.join(root, 'node_modules/bullmq/package.json'),
+];
+const pkgPath = candidates.find(file => existsSync(file));
+assert.ok(pkgPath, 'bullmq is not installed');
+const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
 const [major, minor, patch] = pkg.version.split('-')[0].split('.').map(Number);
 
 assert.ok(
@@ -30,7 +39,7 @@ assert.ok(
   `bullmq pins semver ${semverDep}, inside the 7.0.0 - 7.8.5 ReDoS range`,
 );
 
-const require = createRequire(import.meta.url);
+const require = createRequire(path.join(workerRoot, 'noop.js'));
 const bull = require('bullmq');
 assert.equal(typeof bull.Queue, 'function', 'Queue export missing');
 assert.equal(typeof bull.Worker, 'function', 'Worker export missing');
