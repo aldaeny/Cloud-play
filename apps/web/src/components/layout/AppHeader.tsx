@@ -90,7 +90,7 @@ export default function AppHeader({
 
         {showNav && (
           <nav className="app-header-nav" aria-label={t('nav.main')}>
-            {NAV_ROUTES.filter(route => route.href !== '/settings').map(route => (
+            {NAV_ROUTES.map(route => (
               <Link
                 key={route.href}
                 href={route.href}

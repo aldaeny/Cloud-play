@@ -1,5 +1,6 @@
 import type { Channel, ChannelCategory, ChannelQuality, EPGProgram } from '../types/channel';
 import type { LicensedChannel } from '../server/licensed-iptv';
+import type { PublicChannel } from '../server/public-tv';
 import type { Guide } from '../server/licensed-epg';
 import { countryCode, countryLabel } from './iptv-country';
 import { getStreamType } from './player-utils';
@@ -67,6 +68,37 @@ export async function fetchChannels(signal?: AbortSignal): Promise<Channel[]> {
 }
 export async function fetchChannel(id: string, signal?: AbortSignal): Promise<Channel | null> {
   return (await fetchChannels(signal)).find(channel => channel.id === id) ?? null;
+}
+
+const PUBLIC_GROUP_CATEGORY: Record<PublicChannel['group'], ChannelCategory> = {
+  iraq: 'general', news: 'news', gulf: 'general', levant: 'general', sport: 'sports', world: 'general',
+};
+
+/**
+ * The curated public channels (public-tv) are static data shipped with the site,
+ * so a deep link to one must work even when the operator playlist is unavailable
+ * (that endpoint answers only to a signed-in operator). This adapter gives a
+ * deep-linked curated channel the same shape the licensed list uses.
+ */
+export function adaptPublicChannel(source: PublicChannel): Channel {
+  const code = source.country;
+  return {
+    id: source.id,
+    name: source.nameAr,
+    logo: '',
+    streamUrl: source.streamUrl,
+    streamType: 'hls',
+    category: PUBLIC_GROUP_CATEGORY[source.group],
+    sourceGroup: 'قنوات منتقاة',
+    countryCode: code,
+    country: code ? countryLabel(code, true) : '',
+    language: source.language,
+    quality: '' as ChannelQuality | '',
+    qualityLabel: '',
+    isLive: true,
+    playable: true,
+    epgId: '',
+  };
 }
 function validProgram(value: unknown): value is { start: string; end: string; title: string } {
   if (!value || typeof value !== 'object') return false;

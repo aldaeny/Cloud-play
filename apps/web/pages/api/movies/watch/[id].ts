@@ -72,29 +72,39 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.redirect(302, cached.location);
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10_000);
-  try {
-    const response = await publicFetch(
-      `https://archive.org/metadata/${encodeURIComponent(film.archiveId)}`,
-      { signal: controller.signal, redirect: 'follow', headers: { Accept: 'application/json' } },
-    );
-    if (!response.ok) return res.status(502).json({ error: 'SOURCE_UNREACHABLE' });
-    const metadata = (await response.json()) as ArchiveMetadata;
-    // Dark items are withdrawn/flagged: never send a visitor to them.
-    if (!metadata || metadata.is_dark === true) {
-      return res.status(410).json({ error: 'FILM_UNAVAILABLE' });
-    }
-    const name = pickPlayableFile(metadata.files);
-    if (!name) return res.status(404).json({ error: 'NO_PLAYABLE_FILE' });
+  // One retry: a dropped connection to archive.org must not take a film offline
+  // for the visitor; a second miss is reported honestly. A dark/missing item is
+  // never retried — that answer is final, not a network flake.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8_000);
+    try {
+      const response = await publicFetch(
+        `https://archive.org/metadata/${encodeURIComponent(film.archiveId)}`,
+        { signal: controller.signal, redirect: 'follow', headers: { Accept: 'application/json' } },
+      );
+      if (!response.ok) {
+        if (attempt === 0 && response.status >= 500) continue;
+        return res.status(502).json({ error: 'SOURCE_UNREACHABLE' });
+      }
+      const metadata = (await response.json()) as ArchiveMetadata;
+      // Dark items are withdrawn/flagged: never send a visitor to them.
+      if (!metadata || metadata.is_dark === true) {
+        return res.status(410).json({ error: 'FILM_UNAVAILABLE' });
+      }
+      const name = pickPlayableFile(metadata.files);
+      if (!name) return res.status(404).json({ error: 'NO_PLAYABLE_FILE' });
 
-    const location = `https://archive.org/download/${encodeURIComponent(film.archiveId)}/${encodeURIComponent(name)}`;
-    resolved.set(film.id, { location, expires: Date.now() + CACHE_TTL_MS });
-    res.setHeader('Cache-Control', 'public, s-maxage=21600, stale-while-revalidate=86400');
-    return res.redirect(302, location);
-  } catch {
-    return res.status(502).json({ error: 'SOURCE_UNREACHABLE' });
-  } finally {
-    clearTimeout(timer);
+      const location = `https://archive.org/download/${encodeURIComponent(film.archiveId)}/${encodeURIComponent(name)}`;
+      resolved.set(film.id, { location, expires: Date.now() + CACHE_TTL_MS });
+      res.setHeader('Cache-Control', 'public, s-maxage=21600, stale-while-revalidate=86400');
+      return res.redirect(302, location);
+    } catch {
+      if (attempt === 0) continue;
+      return res.status(502).json({ error: 'SOURCE_UNREACHABLE' });
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  return res.status(502).json({ error: 'SOURCE_UNREACHABLE' });
 }

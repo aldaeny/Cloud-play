@@ -24,7 +24,7 @@ const ART_HUES = [232, 268, 292, 318, 344, 24, 62, 148, 172, 198];
 export default function FilmCard({
   film, progress, className,
 }: { film: PublicFilm; progress?: number; className?: string }) {
-  const { lang, t, n } = useI18n();
+  const { lang, t } = useI18n();
   const [broken, setBroken] = useState(false);
   const title = lang === 'ar' ? film.titleAr : film.title;
   // Deterministic art direction for films whose poster cannot load: every title
@@ -74,7 +74,7 @@ export default function FilmCard({
       </span>
       <span className="cp-film-card__meta">
         <strong>{title}</strong>
-        <small>{GENRE[film.genre][lang]} · <span className="cp-num">{n(Number(film.year))}</span></small>
+        <small>{GENRE[film.genre][lang]} · <span className="cp-num">{film.year}</span></small>
       </span>
     </Link>
   );

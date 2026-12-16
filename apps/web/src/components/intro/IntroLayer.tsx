@@ -15,6 +15,9 @@ export default function IntroLayer() {
   function finish() {
     if (finished.current) return;
     finished.current = true;
+    // The opening is a first-visit greeting: remember it so the next page load
+    // goes straight to the site. The brand page can still replay it explicitly.
+    try { localStorage.setItem('cloudplay-intro-seen', '1'); } catch { /* Storage is optional. */ }
     setLeaving(true);
     closeTimer.current = setTimeout(() => setVisible(false), 350);
   }
@@ -23,13 +26,15 @@ export default function IntroLayer() {
     let language: IntroChoice['language'] = 'ar';
     let theme: IntroChoice['theme'] = 'dark';
     let reduceMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let seen = false;
     try {
       if (localStorage.getItem('cloudplay-language') === 'en') language = 'en';
       // 'black' (OLED) shares the dark opening film.
       theme = readAppearance() === 'light' ? 'light' : 'dark';
       if (localStorage.getItem('cloudplay-reduce-motion') === 'true') reduceMotion = true;
+      seen = localStorage.getItem('cloudplay-intro-seen') === '1';
     } catch { /* Storage is optional. */ }
-    if (reduceMotion) {
+    if (reduceMotion || seen) {
       finished.current = true;
       Promise.resolve().then(() => setVisible(false));
     } else {
@@ -37,7 +42,20 @@ export default function IntroLayer() {
     }
     // A stalled or unsupported video must never prevent using the site.
     const safety = setTimeout(() => finish(), 9000);
-    return () => { clearTimeout(safety); if (closeTimer.current) clearTimeout(closeTimer.current); };
+    // The brand page's “replay intro” action clears the marker and replays here.
+    const onReplay = () => {
+      try { localStorage.removeItem('cloudplay-intro-seen'); } catch { /* Storage is optional. */ }
+      finished.current = false;
+      setLeaving(false);
+      setChoice({ language, theme });
+      setVisible(true);
+    };
+    window.addEventListener('cp-intro-replay', onReplay);
+    return () => {
+      clearTimeout(safety);
+      window.removeEventListener('cp-intro-replay', onReplay);
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    };
   }, []);
 
   useEffect(() => {

@@ -61,6 +61,9 @@ export default function BrandIdentity() {
   const playIntro = useCallback((mode: 'intro' | 'identity') => {
     // A new nonce remounts the overlay, so every replay restarts its animation.
     setIntro(current => ({ open: true, mode, nonce: current.nonce + 1 }));
+    // The identity reveal replays here; the video opening hears the same gesture
+    // on the home page (the seen marker is cleared there and the film restarts).
+    window.dispatchEvent(new CustomEvent('cp-intro-replay'));
   }, []);
 
   const identityText = useCallback(() => [

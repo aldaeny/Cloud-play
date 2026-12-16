@@ -130,3 +130,74 @@ body.cp-has-global-nav main {
 .site .cp-footer__legal {
   color: color-mix(in srgb, var(--cp-ink) 78%, transparent) !important;
 }
+
+
+/*
+ * 5 — the floating dock belongs to phones and tablets only.
+ * ------------------------------------------------------------------------ */
+/* On desktop the header carries the full destination row (settings included),
+   so the dock below the content overlapped sections and duplicated the nav.
+   It is hidden from 960px up, where .app-header-nav takes over, and the bottom
+   space it reserved is returned to the page. */
+@media (min-width: 960px) {
+  .cp-global-nav { display: none; }
+  body.cp-has-global-nav { padding-bottom: 0 !important; }
+  body.cp-has-global-nav main { padding-bottom: 0; }
+}
+
+
+/*
+ * 6 — the search page matches channels as well as films.
+ * ------------------------------------------------------------------------ */
+.section-channels {
+  margin-block: 28px 0;
+}
+.section-channels__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.section-channels__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--cp-glass-rim);
+  background-color: var(--cp-glass-fill-2);
+  color: var(--cp-ink);
+  text-decoration: none;
+  transition: background-color var(--cp-duration-fast) var(--cp-ease-standard);
+}
+@media (hover: hover) {
+  .section-channels__row:hover { background-color: var(--cp-glass-fill-3); }
+}
+.section-channels__badge {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, #b0155c 78%, transparent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.section-channels__row strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.section-channels__row small {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cp-ink-3);
+}
+.section-channels__row > svg:last-child { flex: 0 0 auto; opacity: 0.7; }

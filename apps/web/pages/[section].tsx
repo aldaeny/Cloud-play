@@ -19,7 +19,8 @@ export const getStaticPaths:GetStaticPaths=async()=>({paths:Object.keys(titles).
 export const getStaticProps:GetStaticProps=async ctx=>{const section=ctx.params?.section;
  // The public live list is static curated data: render it into the HTML so the
  // channels are visible immediately and indexable, with no loading round-trip.
- return {props:{section,channelCount:getPublicChannels().length,...(section==='tv-sources'?{channels:getPublicChannels()}:{})}};
+ // The search page carries it too, so a film search also matches channels.
+ return {props:{section,channelCount:getPublicChannels().length,...(section==='tv-sources'||section==='search'?{channels:getPublicChannels()}:{})}};
 };
 
 export default function Section({section,channels,channelCount}:{section:Section;channels?:PublicChannel[];channelCount:number}){const [query,setQuery]=useState('');const router=useRouter();useEffect(()=>{if(section==='search'&&typeof router.query.q==='string'){const q=router.query.q.slice(0,200);Promise.resolve().then(()=>setQuery(q))}},[section,router.query.q]);return <SectionLayout title={titles[section]} noIndex={['favorites','continue','search','settings','login'].includes(section)}>{language=>{
@@ -42,5 +43,30 @@ export default function Section({section,channels,channelCount}:{section:Section
  </>;
  if(section==='login')return <AccountPanel language={language}/>;
  if(section==='settings')return <SettingsCards language={language}/>;
- return <>{section==='search'&&<div className="section-search-wrap"><SearchField value={query} onChange={setQuery} onClear={()=>setQuery('')} placeholder={ar?'ابحث عن فيلم، مسلسل، أو عرض حصري...':'Search movies, series, or exclusives...'} label={ar?'ابحث في الأفلام المتاحة':'Search available movies'} autoFocus/></div>}<OpenMovies key={section} language={language} query={query} initialFilter={section==='favorites'?'favorites':section==='continue'?'continue':'all'}/></>;
+ return <>{section==='search'&&<div className="section-search-wrap"><SearchField value={query} onChange={setQuery} onClear={()=>setQuery('')} placeholder={ar?'ابحث في الأفلام والقنوات...':'Search films and channels...'} label={ar?'ابحث في الأفلام والقنوات':'Search films and channels'} autoFocus/></div>}
+ {section==='search'&&(()=>{
+   const needle=query.trim().toLowerCase();
+   // The page's own promise: a search here answers with films AND channels.
+   const matched=(channels??[]).filter(channel=>{
+     if(needle.length<2)return false;
+     return `${channel.nameAr} ${channel.nameEn} ${channel.broadcaster} ${channel.country}`.toLowerCase().includes(needle);
+   });
+   if(!matched.length)return null;
+   return <section className="section-channels" aria-label={ar?'القنوات المطابقة':'Matching channels'}>
+     <h2>{ar?`قنوات مطابقة (${matched.length})`:`Matching channels (${matched.length})`}</h2>
+     <ul className="section-channels__list">
+       {matched.map(channel=>(
+         <li key={channel.id}>
+           <Link href={`/live/${channel.id}`} className="section-channels__row">
+             <span className="section-channels__badge">{ar?'مباشر':'LIVE'}</span>
+             <strong>{ar?channel.nameAr:channel.nameEn}</strong>
+             <small>{channel.broadcaster}</small>
+             <Icon name="arrow" size={14}/>
+           </Link>
+         </li>
+       ))}
+     </ul>
+   </section>;
+ })()}
+ <OpenMovies key={section} language={language} query={query} initialFilter={section==='favorites'?'favorites':section==='continue'?'continue':'all'}/></>;
  }}</SectionLayout>}

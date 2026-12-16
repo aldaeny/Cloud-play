@@ -7,7 +7,8 @@ import { useParams } from 'next/navigation';
 import { ArrowRight, Share2, Star, RotateCcw, Tv } from 'lucide-react';
 import { VideoPlayer } from '../../../src/components/player/VideoPlayer';
 import type { Channel, EPGProgram } from '../../../src/types/channel';
-import { fetchChannels, fetchEPG } from '../../../src/lib/channels';
+import { adaptPublicChannel, fetchChannels, fetchEPG } from '../../../src/lib/channels';
+import { PUBLIC_CHANNELS } from '../../../src/server/public-tv';
 import { WatchHistory } from '../../../src/lib/storage';
 import { useChannelFavorites } from '../../../src/lib/use-channel-library';
 import { CATEGORIES } from '../../../src/constants/categories';
@@ -34,10 +35,20 @@ export default function ChannelDetailPage() {
   const brand = useBranding();
   const brandName = brand?.displayName || 'Cloud Play Iraq';
   const ar = prefs.language === 'ar';
-  const channel = channels.find(item => item.id === id);
+  // A deep-linked curated channel (from search results, say) must open even
+  // when the operator playlist is unavailable or does not carry its id: the
+  // curated list is static data that ships with the site itself.
+  const curated = PUBLIC_CHANNELS.find(item => item.id === id);
+  const channel = channels.find(item => item.id === id) ?? (curated ? adaptPublicChannel(curated) : null);
   useEffect(() => {
     const controller = new AbortController();
-    void fetchChannels(controller.signal).then(data => { if (!controller.signal.aborted) { setChannels(data); setLoading(false); setFailed(false); } }).catch(() => { if (!controller.signal.aborted) { setLoading(false); setFailed(true); } });
+    void fetchChannels(controller.signal).then(data => {
+      if (!controller.signal.aborted) { setChannels(data); setLoading(false); setFailed(false); }
+    }).catch(() => {
+      // The playlist endpoint is operator-only on the public tier; the page
+      // stays alive whenever the id matches a curated channel's static entry.
+      if (!controller.signal.aborted) setLoading(false);
+    });
     return () => controller.abort();
   }, [attempt]);
   useEffect(() => { if (channel) WatchHistory.add(channel); }, [channel]);
@@ -61,7 +72,7 @@ export default function ChannelDetailPage() {
   if (failed || !channel) return <main className="live-page shell"><div className="live-empty" role="status"><Tv size={36} aria-hidden="true"/><h1>{failed ? (ar ? 'تعذر تحميل القناة' : 'Could not load channel') : (ar ? 'القناة غير موجودة' : 'Channel not found')}</h1><p>{failed ? (ar ? 'تحقق من الشبكة ثم أعد المحاولة.' : 'Check your network and try again.') : (ar ? 'قد تكون القناة أُزيلت من المصدر أو الرابط غير صحيح.' : 'The channel may have been removed, or this link is incorrect.')}</p><div className="live-actions">{failed && <button type="button" className="live-button primary" onClick={() => { setLoading(true); setAttempt(value => value + 1); }}><RotateCcw size={17}/>{ar ? 'إعادة المحاولة' : 'Try again'}</button>}{back}</div></div></main>;
   const isFavorite = favorites.includes(channel.id);
   const programs = (guide[channel.epgId] ?? []).filter(program => Date.parse(program.end) > guideTime);
-  const related = channels.filter(item => item.id !== channel.id && item.playable && (item.category === channel.category || (channel.countryCode && item.countryCode === channel.countryCode))).slice(0, 6);
+  const related = (channels.length ? channels : (curated ? PUBLIC_CHANNELS.map(adaptPublicChannel) : [])).filter(item => item.id !== channel.id && item.playable && (item.category === channel.category || (channel.countryCode && item.countryCode === channel.countryCode))).slice(0, 6);
   const time = (value: string) => new Date(value).toLocaleTimeString(ar ? 'ar-IQ' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Baghdad' });
   return <main className="live-page shell">
     {back}

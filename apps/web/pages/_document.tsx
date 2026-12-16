@@ -6,9 +6,11 @@ import { BOOT_SCRIPT } from '../src/lib/boot';
  * boot script corrects language and appearance before the first paint, using
  * the device's stored preferences. React then takes over through AppProviders.
  */
+// suppressHydrationWarning: the boot script rewrites lang/dir/theme on <html>
+// before hydration, which is expected, never a real mismatch.
 export default function Document() {
   return (
-    <Html lang="ar" dir="rtl">
+    <Html lang="ar" dir="rtl" suppressHydrationWarning>
       <Head>
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
         <meta name="color-scheme" content="dark light" />
