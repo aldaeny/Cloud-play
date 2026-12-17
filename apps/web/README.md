@@ -25,6 +25,9 @@ npm run build -w apps/web
 
 في Vercel (Production) المطلوب: `NEXT_PUBLIC_SUPABASE_URL` رابط المشروع بصيغة `https://<project-ref>.supabase.co` (وليس نطاق استضافة آخر)، `NEXT_PUBLIC_SUPABASE_ANON_KEY` مفتاح Publishable من المشروع نفسه، و`TMDB_API_KEY` خادمياً فقط. تغيير هذه المتغيرات يحتاج **Redeploy** لأن Next يثبّت `NEXT_PUBLIC_*` وقت البناء؛ وبدون نشر جديد يبقى النشر الحالي على قيمه القديمة.
 
+## التحقق من إثراء TMDB
+`GET /api/tmdb/enrich` يقرأ `TMDB_API_KEY` خادمياً فقط ولا يُرسل إلى المتصفح. للفيلم: `/api/tmdb/enrich?title=Sintel&year=2008`، وللمسلسل: `/api/tmdb/enrich?title=Breaking%20Bad&year=2008&kind=series`. بلا مفتاح يعيد `{"configured":false}` وتبقى بيانات المصدر؛ ومع مفتاح صالح يعيد `{"configured":true,"found":true,"name":…,"overview":…,"poster":…}` (أو `{"configured":true,"found":false}` إن لم يُطابق البحث). الإثراء للعرض فقط وليس مصدر تشغيل، والرد يُخزَّن مؤقتاً (`s-maxage=604800`). بعد أي تغيير في `TMDB_API_KEY` يلزم **Redeploy** جديد لأن القيمة تُقرأ في بيئة النشر.
+
 ## تجربة قائمة Firebase
 من قسم TV اضغط «عرض القنوات» ثم اختر قناة مؤهلة واضغط تشغيل في الفيديو. القائمة عامة، لكن يجب التأكد من حقوق الاستخدام قبل النشر. في الاختبار تأهل رابطان من سبعة وشغلا في Chromium؛ البقية غير مفعلة، والبث يعتمد على توفر المصدر والمتصفح. الروابط المسموح بها تصل للمتصفح وقد تكشف بيانات داخل المسار؛ تجنب استخدامها إن احتوت معلومات حساسة. اختبار التنقية المحلي: `node scripts/firebase-catalog-smoke.js`. لا يوجد proxy أو تجاوز حماية.
 
