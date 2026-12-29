@@ -29,12 +29,14 @@ The public site is unchanged: still free, still on licensed sources, with no lin
 | Variable | Value | ملاحظة |
 |---|---|---|
 | `XTREAM_CATALOG_ENABLED` | `true` | يفعّل الربط |
-| `XTREAM_BASE_URL` | `https://your-provider.com:2053` | عنوان سيرفرك، بدون `/player_api.php` — **HTTPS مطلوب للإنتاج** |
-| `XTREAM_ALLOW_HTTP` | `false` | **لا تفعّل HTTP في الإنتاج** — بيانات الدخول تمر غير مشفرة |
-| `XTREAM_USERNAME` | *(اسم المستخدم)* | سرّي |
+| `XTREAM_BASE_URL` | `http://freezone657.site:2052` | عنوان سيرفرك، بدون `/player_api.php` — freezone657 يشتغل HTTP فقط (منفذ 2087 HTTPS لا يستجيب) |
+| `XTREAM_ALLOW_HTTP` | `true` | مطلوب مع freezone657 لأن السيرفر HTTP فقط — بيانات الدخول تمر غير مشفرة |
+| `XTREAM_USERNAME` | `adam@net` | سرّي |
 | `XTREAM_PASSWORD` | *(كلمة المرور)* | سرّي |
 | `XTREAM_OWNER_EMAILS` | `you@example.com` | بريد حسابك في الموقع — **مطلوب** |
 | `XTREAM_PROXY_SECRET` | *(نص عشوائي طويل)* | مفتاح تشفير روابط التشغيل |
+
+> **تنبيه freezone657:** السيرفر خلف Cloudflare ويحجب طلبات مراكز البيانات، فيرجّع **403** لعنوات Vercel (`UPSTREAM_BLOCKED` في `/api/xtream/catalog`). الحل: تمرير الطلبات عبر Cloudflare Worker (مجلد `cloudflare-worker/`) أو أي Relay بعنوان IP غير محجوب — راجع `docs/freezone657.md`.
 
 `NEXT_PUBLIC_SUPABASE_URL` و `NEXT_PUBLIC_SUPABASE_ANON_KEY` موجودان مسبقاً (مفتاح عام آمن).
 

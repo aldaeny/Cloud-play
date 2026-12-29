@@ -79,6 +79,8 @@ In Cloudflare Dashboard → Workers & Pages → Your Worker → Triggers → Add
 
 ## Usage from Browser
 
+> The worker also accepts **root paths** (`/player_api.php`, `/live/...`, `/movie/...`, `/series/...`) besides `/proxy/...`, so it can be used as `XTREAM_BASE_URL` for the server-side private player (`/my-tv`) when Vercel's IPs are blocked by the provider's Cloudflare. See `docs/freezone657.md`.
+
 ### Option 1: Direct Connection (Default)
 
 The `XtreamClient` in `xtream-client.ts` connects directly to your Xtream server from the browser. This works if:

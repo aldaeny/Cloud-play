@@ -209,9 +209,11 @@ export default {
       }
     }
 
-    // Proxy endpoint: /proxy/<path>
-    if (path.startsWith('/proxy/')) {
-      const proxyPath = path.slice(7); // Remove '/proxy/'
+    // Proxy endpoint: /proxy/<path>, or any other path at the root.
+    // Root paths are accepted so this worker can also be used as XTREAM_BASE_URL
+    // for the server-side private player (it requests /player_api.php, /live/..., /movie/...).
+    if (path.startsWith('/proxy/') || (path !== '/' && !path.startsWith('/cdn-cgi/'))) {
+      const proxyPath = path.startsWith('/proxy/') ? path.slice(7) : path.slice(1); // Remove '/proxy/' or leading '/'
       const baseUrl = env.XTREAM_BASE_URL;
 
       if (!baseUrl) {

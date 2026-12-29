@@ -1,0 +1,54 @@
+# ربط حساب freezone657 (Max TV Pro) على Cloud Play
+
+## 1) بيانات الحساب
+- الخادم: `http://freezone657.site:2052` — **HTTP فقط** (منفذ HTTPS `2087` لا يستجيب، يرجع 521).
+- المستخدم: `adam@net`
+- كلمة المرور: في متغيرات البيئة فقط (لا تُرفع للمستودع العام).
+- الحالة: Active — ينتهي الاشتراك 2027-01-05 — الحد الأقصى اتصال واحد — الصيغ m3u8/ts.
+- رابط M3U الجاهز (للـPlaylistImport):
+  ```
+  http://freezone657.site:2052/get.php?username=adam%40net&password=<PASSWORD>&type=m3u_plus&output=ts
+  ```
+
+## 2) وين يربط الحساب في المشروع؟
+1. **المشغّل الخاص `/my-tv`** (server-side) — `apps/web/src/server/xtream-private.ts` يقرأ متغيرات البيئة:
+   `XTREAM_CATALOG_ENABLED`, `XTREAM_BASE_URL`, `XTREAM_ALLOW_HTTP`, `XTREAM_USERNAME`, `XTREAM_PASSWORD`, `XTREAM_PROXY_SECRET`.
+2. **تبويب Xtream في `/live`** — المتصفح يتصل بالسيرفر مباشرة (`xtream-client.ts`)، ويحتاج HTTPS للسيرفر (وإلا يُحجب mixed content) أو خانة Proxy URL (Cloudflare Worker).
+3. **قوائمي الخاصة (PlaylistImport)** داخل `/my-tv` — الخادم هو اللي يجلب رابط M3U ويفحصه.
+
+## 3) متغيرات البيئة (Vercel → مشروع `cloud-play-iraq` → Settings → Environment Variables)
+| المتغير | القيمة |
+|---|---|
+| `XTREAM_CATALOG_ENABLED` | `true` |
+| `XTREAM_BASE_URL` | `http://freezone657.site:2052` |
+| `XTREAM_ALLOW_HTTP` | `true` |
+| `XTREAM_USERNAME` | `adam@net` |
+| `XTREAM_PASSWORD` | **كلمة المرور** |
+| `XTREAM_PROXY_SECRET` | 64 حرف hex عشوائي (مثال: `5b7e0f2a9c4d1e6f8a3b0c7d9e2f4a6b8c0d1e3f5a7b9c2d4e6f8a0b1c3d5e7f`) |
+
+بعد الحفظ: **Redeploy** للمشروع.
+
+> `/my-tv` حالياً مفتوح للعامة لأن `FREE_ACCESS` ليس `false`. لإغلاقه على المالك: `FREE_ACCESS=false` + `XTREAM_OWNER_USER_IDS=<Supabase user UUID>`.
+
+## 4) المشكلة المعروفة — Cloudflare يحجب Vercel
+خادم freezone657 خلف Cloudflare ويحجب عناوين مراكز البيانات:
+- طلب من Vercel إلى `http://freezone657.site:2052/player_api.php` يرجع **403** (صفحة "Sorry, you have been blocked").
+- لذلك `/api/xtream/catalog` على الرابط الحي يرجع: `503 {"error":"UPSTREAM_BLOCKED"}`.
+- من شبكة سكنية (مثل اتصال الجوال) السيرفر يعمل عادي.
+
+### الحل: Relay بعنوان IP غير محجوب
+المشروع يحتوي `cloudflare-worker/xtream-proxy.js` (Cloudflare Worker). نشره:
+1. Cloudflare Dashboard → Workers & Pages → Create Worker (أو `wrangler deploy` من `cloudflare-worker/`).
+2. الصق `xtream-proxy.js`.
+3. المتغيرات: `XTREAM_BASE_URL = http://freezone657.site:2052` (في `wrangler.toml`)، والأسرار: `XTREAM_USERNAME`, `XTREAM_PASSWORD`.
+4. بعد النشر الـWorker يخدم:
+   - `/health`
+   - `/proxy/<xtream-path>` مثل `/proxy/live/user/pass/ID.m3u8` — لخانة Proxy URL في تبويب Xtream.
+   - **وكذلك الجذر مباشرة** (`/player_api.php`, `/live/...`, `/movie/...`, `/series/...`) — معدّل في `xtream-proxy.js` حتى يشتغل كـ `XTREAM_BASE_URL` للمشغّل الخاص `/my-tv`.
+5. للربط عبر الـWorker: في Vercel ضع
+   - `XTREAM_BASE_URL = https://<your-worker>.workers.dev`
+   - `XTREAM_ALLOW_HTTP = false`
+   (يبقى `XTREAM_USERNAME`/`XTREAM_PASSWORD` كما هما — الـWorker هو من يضيف/يمرر بيانات الدخول من المسار والاستعلام.)
+   ملاحظة: مع هذا الإعداد تُفقد أغلفة القنوات/الأفلام (روابط صورها `http://freezone657...` لا تطابق أصل الـWorker) — القوائم والتشغيل تعمل.
+
+> ملاحظة: لم يتم التحقق بعد أن Cloudflare Worker يمرّ من Cloudflare الأمامي لـfreezone657 — إن ظهر 403/502 عبر الـWorker، البديل أي Relay/بروكسي بعنوان IP غير محجوب (تأكدنا أن بروكسيات HTTP من شبكات ISP تمر بنجاح؛ جُلبت القوائم 11,445 قناة + 34,342 فيلم + 13,096 مسلسل بهذه الطريقة).
