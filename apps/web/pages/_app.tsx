@@ -36,7 +36,8 @@ export default function App({ Component, pageProps }: AppProps) {
       <Head>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="color-scheme" content="dark light" />
-        <link rel="icon" href="/cloudplay-icon.png" type="image/png" />
+        <link rel="icon" href="/cloudplay-icon.jpg" type="image/jpeg" />
+        <link rel="apple-touch-icon" href="/cloudplay-icon.jpg" />
       </Head>
       <PagesBrandingProvider>
         <PagesShell>

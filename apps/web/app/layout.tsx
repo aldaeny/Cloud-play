@@ -11,7 +11,7 @@ import AppShell from '../src/components/navigation/AppShell';
 const stockMetadata: Metadata = {
   title: { default: 'Cloud Play Iraq', template: '%s | Cloud Play Iraq' },
   description: 'أفلام وقنوات بث مباشر على كلاود بلاي العراق.',
-  icons: { icon: '/cloudplay-icon.png' },
+  icons: { icon: '/cloudplay-icon.jpg', apple: '/cloudplay-icon.jpg' },
 };
 
 export const viewport: Viewport = {
