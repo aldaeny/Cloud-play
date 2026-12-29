@@ -127,16 +127,20 @@ export default function Home({ curatedChannelCount }: { curatedChannelCount: num
           <div className="cp-hero__inner shell">
             <div className="cp-hero__copy cp-on-media">
               <span className="cp-hero__kicker">
-                <span className="cp-badge cp-badge--live"><span className="cp-badge__dot" />{t('common.live')}</span>
-                <span className="cp-type-micro">{t('home.kicker')}</span>
+                <span className="cp-badge cp-badge--live"><span className="cp-badge__dot" />{t('home.featured')}</span>
+                <span className="cp-type-micro cp-num">{spotlight.year}</span>
               </span>
               <h1 id="hero-title" className="cp-type-display">
-                {t('home.title').split('\n').map((line, index) => <span key={line}>{line}{index === 0 && <br />}</span>)}
+                {lang === 'ar' ? spotlight.titleAr : spotlight.title}
               </h1>
-              <p className="cp-hero__sub">{t('home.subtitle')}</p>
+              <p className="cp-hero__sub">{lang === 'ar' ? spotlight.ar : spotlight.en}</p>
               <div className="cp-hero__actions">
-                <Link href="/movies" className="cp-btn" data-variant="primary" data-size="lg">
+                <Link href={`/movies/${spotlight.id}`} className="cp-btn" data-variant="primary" data-size="lg">
                   <span className="cp-btn__glyph"><Icon name="play" size={13} /></span>
+                  {t('home.watchNow')}
+                </Link>
+                <Link href="/movies" className="cp-btn" data-size="lg">
+                  <Icon name="film" size={18} />
                   {t('home.browseFilms')}
                 </Link>
                 <Link href="/live" className="cp-btn" data-size="lg">
@@ -144,31 +148,7 @@ export default function Home({ curatedChannelCount }: { curatedChannelCount: num
                   {t('home.exploreLive')}
                 </Link>
               </div>
-              <dl className="cp-hero__stats">
-                <div><dt>{t('home.stat.films')}</dt><dd className="cp-num">{n(PUBLIC_FILMS.length)}</dd></div>
-                <div><dt>{t('home.stat.channels')}</dt><dd className="cp-num">{n(curatedChannelCount)}</dd></div>
-                <div><dt>{t('home.stat.free')}</dt><dd>{t('common.free')}</dd></div>
-              </dl>
             </div>
-
-            <aside className="cp-spotlight" aria-label={t('home.featured')}>
-              <div className="cp-spotlight__art">
-                <Image src={filmPoster(spotlight)} alt="" fill priority unoptimized sizes="360px" />
-                <span className="cp-media__scrim" aria-hidden="true" />
-                <span className="cp-badge cp-spotlight__badge">{t('home.featured')}</span>
-              </div>
-              <div className="cp-spotlight__body">
-                <span className="cp-type-micro">{t('common.new')}</span>
-                <h2>{lang === 'ar' ? spotlight.titleAr : spotlight.title}</h2>
-                <p>{lang === 'ar' ? spotlight.ar : spotlight.en}</p>
-                <div className="cp-spotlight__actions">
-                  <Link href={`/movies/${spotlight.id}`} className="cp-btn" data-variant="primary">
-                    <Icon name="play" size={15} />{t('home.watchNow')}
-                  </Link>
-                  <span className="cp-badge cp-num">{spotlight.year}</span>
-                </div>
-              </div>
-            </aside>
           </div>
         </section>
 
@@ -246,6 +226,23 @@ export default function Home({ curatedChannelCount }: { curatedChannelCount: num
           {featured.map(film => <FilmCard key={film.id} film={film} />)}
         </Rail>
 
+        {/* ---- Favorites --------------------------------------------------- */}
+        <Rail
+          id="rail-favorites"
+          title={t('home.favorites')}
+          subtitle={t('home.favoritesSub')}
+          action={t('common.viewAll')}
+          actionHref="/favorites"
+        >
+          {favoriteFilms.length > 0 ? favoriteFilms.map(film => <FilmCard key={film.id} film={film} />) : (
+            <div className="cp-rail-empty cp-glass cp-glass--thin">
+              <Icon name="star" size={20} />
+              <p>{t('home.noFavorites')}</p>
+              <Link href="/movies" className="cp-btn" data-size="sm">{t('home.browseFilms')}</Link>
+            </div>
+          )}
+        </Rail>
+
         {/* ---- Destinations ----------------------------------------------- */}
         <section className="cp-destinations shell" aria-labelledby="destinations-title">
           <div className="cp-destinations__head">
@@ -279,23 +276,6 @@ export default function Home({ curatedChannelCount }: { curatedChannelCount: num
             </Link>
           </div>
         </section>
-
-        {/* ---- Favorites --------------------------------------------------- */}
-        <Rail
-          id="rail-favorites"
-          title={t('home.favorites')}
-          subtitle={t('home.favoritesSub')}
-          action={t('common.viewAll')}
-          actionHref="/favorites"
-        >
-          {favoriteFilms.length > 0 ? favoriteFilms.map(film => <FilmCard key={film.id} film={film} />) : (
-            <div className="cp-rail-empty cp-glass cp-glass--thin">
-              <Icon name="star" size={20} />
-              <p>{t('home.noFavorites')}</p>
-              <Link href="/movies" className="cp-btn" data-size="sm">{t('home.browseFilms')}</Link>
-            </div>
-          )}
-        </Rail>
 
         {/* ---- Platform ---------------------------------------------------- */}
         <section className="cp-about shell" aria-labelledby="about-title">
