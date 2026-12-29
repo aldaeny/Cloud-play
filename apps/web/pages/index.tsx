@@ -148,6 +148,11 @@ export default function Home({ curatedChannelCount }: { curatedChannelCount: num
                   {t('home.exploreLive')}
                 </Link>
               </div>
+              <dl className="cp-hero__stats">
+                <div><dt>{t('home.stat.films')}</dt><dd className="cp-num">{n(PUBLIC_FILMS.length)}</dd></div>
+                <div><dt>{t('home.stat.channels')}</dt><dd className="cp-num">{n(curatedChannelCount)}</dd></div>
+                <div><dt>{t('home.stat.free')}</dt><dd>{t('common.free')}</dd></div>
+              </dl>
             </div>
           </div>
         </section>
