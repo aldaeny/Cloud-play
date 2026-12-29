@@ -52,3 +52,14 @@
    ملاحظة: مع هذا الإعداد تُفقد أغلفة القنوات/الأفلام (روابط صورها `http://freezone657...` لا تطابق أصل الـWorker) — القوائم والتشغيل تعمل.
 
 > ملاحظة: لم يتم التحقق بعد أن Cloudflare Worker يمرّ من Cloudflare الأمامي لـfreezone657 — إن ظهر 403/502 عبر الـWorker، البديل أي Relay/بروكسي بعنوان IP غير محجوب (تأكدنا أن بروكسيات HTTP من شبكات ISP تمر بنجاح؛ جُلبت القوائم 11,445 قناة + 34,342 فيلم + 13,096 مسلسل بهذه الطريقة).
+
+## 5) Relay جاهز (مجاني) — منشور على Vercel
+- الرابط: `https://sh-recon-zaid-e374.vercel.app` (مشروع Vercel باسم `sh-recon`، منطقة fra1، عام بلا حماية).
+- يمرّر `player_api.php` و `/live|/movie|/series` عبر بروكسيات HTTP مجانية (قائمة ProxyScrape) لأن Cloudflare يحجب عناوين Vercel، ويعيد كتابة روابط m3u8 لتشير إليه.
+- للربط: في Vercel → مشروع `cloud-play-iraq` → Environment Variables:
+  - `XTREAM_BASE_URL = https://sh-recon-zaid-e374.vercel.app`
+  - `XTREAM_ALLOW_HTTP = false`
+  - (اترك `XTREAM_USERNAME`/`XTREAM_PASSWORD`/`XTREAM_PROXY_SECRET`/`XTREAM_CATALOG_ENABLED` كما هي) ثم Redeploy.
+- تم التحقق: `player_api.php` و`get_live_categories` ترجع بيانات حقيقية عبر الـRelay.
+- محدودية البث: السيرفر يرد على مسارات الفيديو بـ `country-not-allow` (HTTP 459) لعناوين الدول غير المسموحة (جُرّبت بروكسيات تركيا/البرازيل/ألمانيا) — القوائم تتصفح، أما تشغيل الفيديو فيحتاج بروكسي بدولة مسموحة أو Cloudflare Worker.
+
