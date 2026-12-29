@@ -56,6 +56,19 @@ export function isKind(value: unknown): value is Kind {
   return value === 'live' || value === 'movie' || value === 'series';
 }
 
+function relayOrigin(): URL | null {
+  const raw = (process.env.XTREAM_RELAY_URL ?? (process.env.VERCEL === '1' ? 'https://sh-recon-zaid-e374.vercel.app' : '')).trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return null;
+    if (url.pathname !== '/' && url.pathname !== '') return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
 function settings() {
   if (process.env.XTREAM_CATALOG_ENABLED === 'false') throw new PrivateError('DISABLED');
   const base = process.env.XTREAM_BASE_URL?.trim();
@@ -70,10 +83,15 @@ function settings() {
   }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new PrivateError('NOT_CONFIGURED');
   if (url.pathname !== '/' && url.pathname !== '') throw new PrivateError('NOT_CONFIGURED');
-  if (url.protocol === 'http:' && process.env.XTREAM_ALLOW_HTTP === 'false') throw new PrivateError('HTTP_DISABLED');
+  // When the provider's Cloudflare blocks the deployment (403), the same paths are
+  // requested from a relay origin instead: XTREAM_RELAY_URL, which defaults to the
+  // free Cloud Play relay on Vercel deployments.
+  const relay = relayOrigin();
+  const effective = relay ?? url;
+  if (effective.protocol === 'http:' && process.env.XTREAM_ALLOW_HTTP === 'false') throw new PrivateError('HTTP_DISABLED');
   const secret = process.env.XTREAM_PROXY_SECRET;
   if (!secret) throw new PrivateError('NOT_CONFIGURED');
-  return { url, username, password, secret };
+  return { url: effective, username, password, secret };
 }
 
 /** Throws if the private player is switched off or incompletely configured. */
