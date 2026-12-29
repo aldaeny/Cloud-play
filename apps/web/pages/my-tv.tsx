@@ -2,15 +2,15 @@ import SectionLayout from '../src/components/layout/SectionLayout';
 import PrivatePlayer from '../src/components/iptv/PrivatePlayer';
 
 /**
- * Private, owner-only player for the operator's own Xtream subscription.
+ * The IPTV player for the operator's Xtream subscription.
  *
- * Deliberately NOT linked from the public navigation and marked noindex: the
- * server enforces an owner allow-list on every /api/xtream/* route, so this page
- * is an empty shell for everyone else.
+ * Linked from the home page, every section hero and the footer so all viewers
+ * can open it; the server answers /api/xtream/session publicly while
+ * FREE_ACCESS is on.
  */
 export default function MyTv() {
   return (
-    <SectionLayout title={{ ar: 'مشغّلي الخاص', en: 'My private player' }} noIndex>
+    <SectionLayout title={{ ar: 'البث المباشر والأفلام', en: 'Live TV & Movies' }}>
       {language => <PrivatePlayer language={language} />}
     </SectionLayout>
   );

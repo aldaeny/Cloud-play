@@ -12,6 +12,7 @@ import SearchField from '../src/components/search/SearchField';
 import FilmCard from '../src/components/movies/FilmCard';
 import Rail from '../src/components/ui/Rail';
 import Icon from '../src/components/icons/Icon';
+import OwnerPlayerLink from '../src/components/account/OwnerPlayerLink';
 import { useBranding } from '../src/components/brand/BrandingProvider';
 import { brandingStyle } from '../src/components/brand/branding-style';
 import { useI18n } from '../src/lib/i18n';
@@ -211,6 +212,9 @@ export default function Home({ curatedChannelCount }: { curatedChannelCount: num
             <Link href="/favorites" className="cp-chip">{t('nav.favorites')}</Link>
           </div>
         </section>
+
+        {/* ---- Live TV & movies player ----------------------------------- */}
+        <div className="shell"><OwnerPlayerLink language={lang} /></div>
 
         {/* ---- Continue watching ------------------------------------------ */}
         {continueWatching.length > 0 && (

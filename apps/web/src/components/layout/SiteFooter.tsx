@@ -29,6 +29,7 @@ export default function SiteFooter() {
             <Link href="/movies">{t('nav.movies')}</Link>
             <Link href="/series">{t('nav.series')}</Link>
             <Link href="/live">{t('nav.tv')}</Link>
+            <Link href="/my-tv">{t('nav.player')}</Link>
           </div>
           <div>
             <span className="cp-type-micro">{t('footer.explore')}</span>
