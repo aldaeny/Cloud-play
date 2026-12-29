@@ -16,8 +16,9 @@ type Gate = 'loading' | 'ready' | 'guest' | 'denied' | 'unconfigured';
 
 const T = {
   ar: {
-    title: 'مشغّلي الخاص',
-    subtitle: 'قنوات وأفلام ومسلسلات من سيرفرك أنت. هذه الصفحة خاصة بحسابك ولا تظهر لبقية الزوار.',
+    title: 'البث المباشر والأفلام',
+    subtitle: 'قنوات وأفلام ومسلسلات من سيرفر المشغّل، متاحة لكل زائر.',
+    paused: 'حساب المزوّد حالته «{status}» — البث متوقف من جهتهم الآن.',
     live: 'قنوات مباشرة', movie: 'أفلام', series: 'مسلسلات',
     groups: 'التصنيفات', search: 'ابحث بالاسم…', back: 'رجوع للتصنيفات',
     episodes: 'الحلقات', season: 'الموسم', episode: 'حلقة',
@@ -34,8 +35,9 @@ const T = {
     formatNote: 'صيغة الملف قد لا يدعمها المتصفح؛ جرّب عنصراً آخر بصيغة MP4.',
   },
   en: {
-    title: 'My private player',
-    subtitle: 'Live channels, movies and series from your own server. This page is private to your account.',
+    title: 'Live TV & Movies',
+    subtitle: 'Live channels, movies and series from the operator server, open to every visitor.',
+    paused: 'The provider reports this account as “{status}” — streaming is paused on their side.',
     live: 'Live TV', movie: 'Movies', series: 'Series',
     groups: 'Categories', search: 'Search by name…', back: 'Back to categories',
     episodes: 'Episodes', season: 'Season', episode: 'Episode',
@@ -168,6 +170,7 @@ export default function PrivatePlayer({ language, initialKind = 'live' }: { lang
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [playerError, setPlayerError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState('');
   const requestId = useRef(0);
 
@@ -196,7 +199,7 @@ export default function PrivatePlayer({ language, initialKind = 'live' }: { lang
       }
     })();
     return () => { cancelled = true; };
-  }, [user?.id, accountLoading]);
+  }, [user?.id, accountLoading, attempt]);
 
   // Load categories whenever the tab changes and access is granted.
   useEffect(() => {
@@ -222,7 +225,7 @@ export default function PrivatePlayer({ language, initialKind = 'live' }: { lang
       }
     })();
     return () => { cancelled = true; };
-  }, [kind, gate]);
+  }, [kind, gate, attempt]);
 
   const openCategory = useCallback(async (group: Group) => {
     const current = ++requestId.current;
@@ -312,6 +315,13 @@ export default function PrivatePlayer({ language, initialKind = 'live' }: { lang
           </dl>
         )}
       </div>
+
+      {account && !/^active$/i.test(account.status) && (
+        <p className="pp-error" role="status">
+          {t.paused.replace('{status}', account.status)}{' '}
+          <button type="button" className="pp-ghost" onClick={() => setAttempt(value => value + 1)}>{t.retry}</button>
+        </p>
+      )}
 
       <div className="pp-tabs" role="tablist">
         {(['live', 'movie', 'series'] as Kind[]).map(value => (
